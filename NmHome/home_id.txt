@@ -1,0 +1,398 @@
+; Catatan kartu Home (build678). Baris: "> " paragraf, "# " bagian (ketuk untuk buka / tutup, "#! " terbuka dari awal),
+; "## " sub judul, "- " poin, "* " nama efek (nama berurutan digabung), ";" komentar.
+; NmTools / NmLabs mengikuti branding app.
+> Alight Motion dengan ratusan efek baru, NmTools, NmLabs, Patcher Menu yang diperluas, dan banyak perbaikan bug. Sebagian besar fitur di bawah bisa dinyalakan atau dimatikan di Patcher Menu.
+
+;ARCHIVE #! Yang Baru
+;ARCHIVE - Particles AE dirombak dengan gaya Trapcode Particular: 8 emitter (Point, Box, Sphere, Grid, Disc, Ring, Line, Layer), 7 tipe partikel, Aux system (jejak dan ledakan), fisika, 10 preset, dan rotasi World XYZ sendiri dengan kamera bawaan.
+;ARCHIVE - Retro Grid V2 diperbaiki: grid muncul lagi di HP, horizon lebih rapi, blend LAYER menampilkan layer di belakangnya, dan efeknya sekitar dua kali lebih ringan.
+;ARCHIVE - Efek Advance Stroke dengan tombol +Fx di Border & Shadow > Stroke, digambar sebagai garis vektor bersih yang ikut animasi teks.
+;ARCHIVE - Font Stroke Gap Fix: font yang hurufnya dari bagian bertumpuk dapat satu outline bersih.
+;ARCHIVE - Pengaturan folder Last Added: jumlah maksimal dan Disable Animation (Folder Only) di tombol gear.
+;ARCHIVE - Thumbnail baru untuk Time Displacement AE, Retro Grid V2, dan Fast Adjusting.
+
+# Home & Project
+- Pengganti tema di Home: Original, Dark, dan Amoled.
+- Pilihan bahasa di side menu (19 bahasa, terapkan langsung atau restart).
+- Side menu dengan bagian Official Info yang bisa dilipat, konfirmasi sebelum Demo Mode dan Restart.
+- Import Template Via Link: tempel link Alight untuk membuka template.
+- Kotak pencarian project dan skeleton loading untuk daftar project.
+- Import banyak project: pilih banyak file XML / ZIP / RAR sekaligus dengan progres dan ringkasan.
+- Import Package dan Export Package (project beserta file video, gambar, audio, dan font).
+- Export XML lewat dialog Save sistem (folder terakhir diingat) dengan XML yang rapi.
+- Startup lebih cepat dan aman: analytics dilewati, jalan saat offline dan tanpa Google Play Services.
+- Video Codec Evaluation dengan tombol Minimize dan kartu hasil (resolusi maksimal, jumlah layer, HEVC / H.264).
+- Select All Project Title: ketukan pertama di judul New Project langsung memilih semua teksnya.
+- Frame Rate & durasi Default Layer dalam satu baris, Custom Background Color (HEX) di New Project dan Composition Settings.
+- Hide Feed Home: tab Home menampilkan kartu ini, bukan feed berita.
+- Import From Link Downloader dengan jeda singkat antar download, dan keterangan "(Support Alight Link)".
+- Media Preview Checkerboard: latar preview media bisa diganti kotak-kotak.
+- Media pengganti di Template langsung tersimpan.
+
+# Palette & Warna
+- Advanced Palette Presets: tombol Preset, Import, dan Export di bawah palette (file JSON, sampai 100 warna) dengan pemilih preset.
+- Halaman palette isi 14 slot dengan titik penanda, tekan lama untuk menghapus warna.
+- Dialog warna HEX: ketuk judul color picker untuk mengetik #RRGGBB dan opasitas.
+- Tombol AI Palette Prompt: menyalin prompt untuk membuat preset palette dari gambar.
+- HEX Color Code: warna efek tampil sebagai #RRGGBB.
+- Increase Max Alpha Shadow: opasitas Border & Shadow sampai 300%.
+
+# Editor
+- Low Quality Preview: dropdown kualitas (Full, 1/2, 1/4, 1/8, 1/12) di samping Settings.
+- Lock Preview: tombol kunci di samping FULL supaya preview tidak jalan saat scrub.
+- Tombol Reset View saat kanvas di-zoom atau digeser.
+- Lock Camera View While Playing: tombol Camera View menunggu sampai preview berhenti.
+- Preview Drag Snap: menggeser layer di preview menempel ke tengah dan tepi kanvas.
+- Smooth End Replay Audio: tidak ada bunyi klik saat preview berhenti atau mulai.
+- Konfirmasi sebelum keluar dari editor, dan Back di dalam group hanya keluar dari group.
+- Easing Graph Editor: Value Graph dan Speed Graph untuk easing keyframe, gaya After Effects.
+- Perbaikan keypad angka, panel teks ikut naik bersama keyboard, dialog konfirmasi bergaya baru.
+- Media Info: resolusi, codec, dan container yang benar, plus baris FPS dan bitrate.
+- Text Stroke Overlap untuk Text Evolution, Text Wiggle, dan Text Animator.
+- Auto Rename Text Layer: layer teks hasil duplikat diberi nama "Copy".
+- Clear / Hide All Effects di sebuah layer (bisa di-undo).
+- Copy / Paste Style per kategori, Paste Style Category First, dan Clear Style.
+- Selection bar: Select All, Hide / Show Layers, Link To Null, dan Link To Camera.
+- Tool taskbar: Lock Preview Play, Preview Quality, Audio On / Off, Speed Settings, dan Reset View.
+- Tool tambahan: Reverse / Convert Video, Extract Audio, Voice Changer, Open From Files, dan Custom Frame Rate.
+
+# Speed Control
+- Gear Speed Settings di panel Speed dengan tiga switch.
+- Audio Follows Speed: layer video dan audio tetap bersuara saat speed bukan 1.00x (nada ikut berubah).
+- Speed Curve Fixed: layer dengan keyframe speed juga tetap bersuara, dan error audio hanya jadi potongan senyap singkat, bukan menutup app.
+- Smooth Slow Motion: video yang diperlambat di bawah 1x di-blend antar frame seperti Twixtor, di playback dan export.
+- Speed Ramp: tombol RAMP di panel speed layer video, gambar kurva speed seperti speed graph After Effects dengan panjang layer tetap.
+- Speed Control Audio: ubah kecepatan layer audio dari panel audio.
+- Slider speed dengan warna tema asli, tidak pernah di bawah 0.05x.
+
+# Timeline & Audio
+- Tanda timeline digambar sebagai tag berwarna dan berlabel dengan dialog Edit Mark: Hide Label, Show Number Labels Only, Hide Mark, dan Clear All Marks.
+- Beat waveform: gelombang audio di timeline menampilkan beat lebih jelas.
+- Pencarian lagu di daftar musik.
+- SFX Download dari Myinstants di halaman Audio: pencarian, chip kategori, dan trending, suaranya langsung masuk ke timeline.
+- Dafont di Font Browser: download font dari Dafont dan filter Dafont di sidebar.
+- Import font memeriksa file dan menampilkan progres, Delete All Imported Fonts di Font Browser.
+
+# Export
+- Advanced Export Screen: preview langsung frame yang sedang dirender, jumlah frame, waktu berjalan dan sisa waktu.
+- Thumbnail Frame on Export: frame thumbnail yang dipilih dipakai untuk export PNG dan jadi frame pertama video.
+- Override Save Path: hasil disimpan di folder masing-masing di Download.
+- Export Image Sequence dengan dialog Save.
+- Peringatan export GIF dengan dialog yang lebih rapi.
+
+# Effect Browser
+- Folder efek: Last Added, Favorite Editor, Often Used, Times, Audio Sync, Glitch, Depth, Overlay, Texture, Retro, Stars, Transition, Lensflare, Color Grading, Particles, Nature, Glow, Pattern, dan Archive.
+- Sort Effects (Default, Name, Recently Used, Recently Added) dan pencarian di dalam kategori.
+- Pencarian lebih baik: Show Thumbnail / Show Description, jeda pencarian bisa diatur, "No effects found".
+- Thumbnail efek animasi atau diam (tombol di header Effect Browser).
+- Folder Archive untuk efek lama, efek 3D selalu di bawah.
+- Nama efek tanpa awalan [Z+].
+- Effect Preview Dim: teks di halaman deskripsi efek tetap terbaca.
+- Tombol Advance Stroke dan render vektor Advance Stroke.
+
+# NmTools
+- NmTools dibuka dari tombol Preset di bar tambah layer, dengan Smart Sorting untuk tile-nya.
+- Tile: Presets, Link Null/Cam, Beat Maker, Audio Keys, Shift KF, Sequence, Duplicate (sampai 300 salinan), Split Text (per huruf, kata, atau baris), Reverse KF, Adj. Layer, dan Extend Layer.
+- Adjustment Layer juga ada di menu Add.
+
+# NmLabs
+- Tombol melayang NmLabs di setiap layar.
+- Tahan lama tombol NmLabs untuk Settings (ukuran dan opasitas tombol) atau Hide For Now.
+- Tool: Depth Map Generator, Background Remover, AI Upscale, TikTok Anti Compress, Twixtor, Dead Frame Remover, Stabilizer, Audio Converter, AI Frame Interpolation, Audio Denoise, Reverse Video, dan Convert Video.
+
+# Tampilan & Tema
+- iOS Styles: tampilan iOS untuk grip trim dan tombol share / export.
+- Ikon AmzTools dan folder simpan Amz.
+- AMZ Splash Screen: logo Am beranimasi saat app dibuka (9 animasi seperti Slide Up Stagger, Flip In 3D, Elastic Drop dan Mask Reveal, atau Random), ketuk untuk lewati.
+- Dark / Amoled: layar tool abu-abu, dialog gelap, kartu Tutorials tetap terbaca, dan tombol + digambar ulang.
+- Toast bergaya pill di semua tempat.
+
+# Performa
+- Skip Late Frames: preview melewati frame yang sudah telat supaya playback tidak tertinggal.
+- Frame Cache: frame yang sudah digambar diputar ulang dengan mulus dari memori.
+- Disable ADTracker: SDK iklan dan pelacakan tidak dijalankan (memori lebih hemat, buka lebih cepat).
+
+# Bug Diperbaiki
+- Easing Copy Closed Panel Fix.
+- Media Thumbnail Open Fix.
+- Photo Picker Media Size Fix.
+- Sign In Screen Fix.
+- Paste Color Opacity Fix.
+- Player Release Decoder Fix.
+- Panel Close Background Fix.
+- Account Empty Email Fix.
+- Audio Browser Close Crash Fix.
+- Media Open Crash Fix.
+- Save Illegal Character Fix.
+- Missing Element Group Fix.
+- Effect Name Line Fix.
+- Upright Phone Video Import: klip HP 9:16 diimpor dalam posisi berdiri.
+- Spinner Undo Fix: satu kali geser = satu langkah undo.
+- Fix Stroke Alpha: stroke di layer PNG / media mengikuti bentuk objek.
+- Clean Layer Edges: efek distort, warp, dan 3D membiarkan area luar tetap transparan.
+- Accurate Effect Preview: efek terlihat sama di preview dan hasil export.
+- Stable Heavy Export: membantu mencegah frame hitam atau rusak di project berat, dengan log export.
+- Fixed Export After Ratio Change.
+- Timeline Thumb Stretch untuk klip slow-motion.
+- Tutorial Card Text Fix.
+- Font Stroke Gap Fix.
+
+# Efek Baru (150)
+## AE Inspiration (65)
+* 8Bit AE
+* Advance Pencil Sketch AE
+* AutoPaint AE
+* Burn Film AE
+* Burning Wipe AE
+* Card Wipe AE
+* CC Ball Action
+* CC Card Dance
+* Channel Blur AE
+* Cross Glitch AE
+* Data Glitch AE
+* Datamosh AE
+* Deep Glow AE
+* Digital Block Wipe AE
+* Displacer Pro AE
+* Echospace AE
+* Etching AE
+* Flicker Reduction AE
+* Force Motion Blur AE
+* Freeze Frame AE
+* Frosted Glass AE
+* Glitchify AE
+* Gradient Wipe AE
+* HoloMatrix AE
+* Lens Blur AE
+* Levels AE
+* Motion Tile AE
+* Particles AE
+* Pixel Sorter 2 AE
+* Pixel Wipe AE
+* Posterize Time AE
+* RimLight AE
+* Ripple AE
+* Scale Wipe AE
+* Scatterize AE
+* Scribble AE
+* Shake AE
+* Sharpen AE
+* Signal AE
+* Smart Motion Blur AE
+* Text Animator
+* Text Animator 2
+* Text Case Wave
+* Text Evolution
+* Text Glitch
+* Text Highlight
+* Text Marquee
+* Text Scatter
+* Text Wiggle
+* Threshold RGB AE
+* Time Difference AE
+* Time Displacement AE
+* Time Echo AE
+* Time Slice
+* Time Warp AE
+* Time Warp RGB
+* Trails AE
+* Turbulent Displace AE
+* TV Damage AE
+* Twirl AE
+* Twister AE
+* Twitch AE
+* Twixtor AE
+* Venetian Blinds AE
+* Wide Time AE
+## Generator (28)
+* Audio Kaleidoscope
+* Audio Particles
+* Audio Visualizer Pro
+* Black Hole
+* Bokeh Overlay
+* Bonfire Sparks
+* DNA Helix Shapes
+* Film Scratch
+* Ghost Echo
+* Halfdot Shape
+* Light Leak Dispersion
+* Lightning Storm
+* Metal Texture
+* Neural Network
+* Orbit Particles
+* Particle Tunnel
+* Psyko Blobs
+* Random Stars
+* Simple Glitter
+* Snowflakes
+* Space Ring
+* Sparkle Stars
+* Spectrum Bar
+* Spectrum Studio
+* Storm Clouds
+* Turbulent Fire
+* VHS Comet Noise
+* Wave Lines
+## Distorsi (15)
+* Cross Glitch 2
+* CRT Monitor
+* Flutter
+* Glitch Mask Lines 2
+* Glitch Random Pattern 2
+* Glitch RGB 2
+* NTSC Composite
+* Polar Warp 2
+* Polytrace Pro
+* Raindrop Stream
+* Shockwave
+* Simple Distort
+* Tear & Block Glitch
+* Voronoi Poly
+* Warp Styles
+## Warna & Cahaya (11)
+* Advanced Invert
+* Black & White Mixer
+* Bleach Bypass
+* Blend Mode Pro
+* Clarity
+* Color Steal
+* Dehaze
+* Lift Gamma Gain
+* Manga Negative
+* Penta GradMap
+* RGB Curves Pro
+## Blur & Ketajaman (5)
+* Auto Motion Blur RGB
+* Chromatic Glow
+* Glow Pro
+* Morphism Glass
+* Tilt Shift Blur
+## Stilisasi (12)
+* 3 Color Gradient Pro
+* Advance Shadow
+* Advance Stroke
+* ASCII Art
+* ASCII Matrix
+* Bar Color Palette
+* Broken Portrait
+* Emboss
+* Find Edges Clean
+* Highlight Sparkle
+* Orbit Gradient Lights
+* Smooth Bevel Gloss
+## Matte & Wipe (9)
+* Depth 3D Photo
+* Depth Blur
+* Depth Fog
+* Depth Matte
+* Depth Relight
+* Diamond Checker Wipe
+* Dust Wipe
+* Noise Crossfade Wipe
+* Slice Transition
+## Transformasi (3)
+* Auto Jedag Jedug
+* Shake Lighter
+* Twitch 2
+## Opasitas (1)
+* Flicker Pro
+## Lainnya (1)
+* Half Fold 3D
+
+# Shape Baru (96)
+* Arrow Triangle
+* Diamond
+* Ginger Thin
+* Ginger
+* Kites
+* Pyramid
+* Custom Shape A
+* Custom Shape B
+* Custom Shape C
+* Simcard
+* Simcard Mini
+* Wind Mill
+* Arrow 2
+* Tech Panel 1
+* Tech Panel 2
+* Tech Panel 3
+* Tech Panel 4
+* Tech Panel 5
+* Tech Panel 6
+* Corner Tile 1
+* Corner Tile 2
+* Corner Tile 3
+* Corner Tile 4
+* Corner Tile 5
+* Corner Tile 6
+* Squircle
+* Heart
+* Gear
+* Scallop Badge
+* Flower
+* Cloud
+* Lightning Bolt
+* Sparkle
+* Shield
+* Location Pin
+* Chevron
+* Block Arrow
+* Parallelogram
+* Trapezoid
+* Bookmark
+* Check Mark
+* Semicircle
+* Ticket
+* Corner Frame
+* Pill
+* X Mark
+* Asterisk
+* Tech Panel 7
+* Tech Panel 8
+* Tech Panel 9
+* Tech Panel 10
+* Tech Panel 11
+* Tech Panel 12
+* Tech Panel 13
+* Tech Panel 14
+* HUD Brackets
+* Circuit Line
+* Chat Bubble
+* Cursor Arrow
+* Play Button
+* Pause
+* Menu Lines
+* Battery
+* Folder
+* Price Tag
+* Phone Frame
+* Ring
+* Window Frame
+* Toggle Switch
+* Signal Bars
+* Brutal Panel 1
+* Brutal Panel 2
+* Brutal Panel 3
+* Burst Badge
+* Pixel Frame
+* Folded Card
+* Slab Banner
+* Window Tab
+* Chunky Arrow
+* Diagonal Arrow
+* Bent Arrow
+* U-Turn Arrow
+* Curved Arrow
+* Chevron Stack
+* Double Arrow
+* Pixel Arrow
+* Expand Arrows
+* Nav Pointer
+* Pixel Chevron
+* Down Chevrons
+* Line Arrow
+* Notch Nav Bar
+* Crossed Box
+* Hatch Block
+* Triangle Frame
+* Crosshair Plus
