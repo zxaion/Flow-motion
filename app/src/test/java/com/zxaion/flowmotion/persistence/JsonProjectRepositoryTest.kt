@@ -156,7 +156,7 @@ class JsonProjectRepositoryTest {
         val id = "legacy-media"
         directory.mkdirs()
         File(directory, "$id.json").writeText(
-            """{"schemaVersion":1,"project":{"id":"$id","name":"Legacy media","width":1080,"height":1920,"frameRate":30,"durationFrames":300,"backgroundColor":"#FF000000","layers":[{"id":"legacy-video","name":"Video","type":"FOOTAGE","startFrame":0,"endFrame":120,"transform":{"x":0.0,"y":0.0,"scaleX":1.0,"scaleY":1.0,"rotationDegrees":0.0,"opacity":1.0},"mediaUri":"content://media/video/legacy","mediaMimeType":"video/mp4","mediaDurationMs":5000}]},"createdAtEpochMs":1000,"updatedAtEpochMs":1000}"""
+            """{"schemaVersion":1,"project":{"id":"$id","name":"Legacy media","width":1080,"height":1920,"frameRate":30,"durationFrames":300,"backgroundColor":"#FF000000","layers":[{"id":"legacy-video","name":"Video","type":"FOOTAGE","startFrame":0,"endFrame":120,"transform":{"x":0.0,"y":0.0,"scaleX":1.0,"scaleY":1.0,"rotationDegrees":0.0,"opacity":1.0},"transform3D":{"x":0.0,"y":0.0,"z":0.0,"rotationX":0.0,"rotationY":0.0,"rotationZ":0.0},"mediaUri":"content://media/video/legacy","mediaMimeType":"video/mp4","mediaDurationMs":5000}]},"createdAtEpochMs":1000,"updatedAtEpochMs":1000}"""
         )
 
         val migrated = repository.getProject(id)!!.project
