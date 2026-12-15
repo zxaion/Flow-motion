@@ -476,6 +476,11 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                     commitProject(EditorProjectOperations.addLayer(project, layer))
                     selected = project.layers.lastIndex
                 }
+                ImportTool("NULL", PurpleLight) {
+                    val layer = EditorLayer(name = "Null ${project.layers.size + 1}", type = LayerType.NULL_OBJECT, endFrame = duration - 1)
+                    commitProject(EditorProjectOperations.addLayer(project, layer))
+                    selected = project.layers.lastIndex
+                }
                 listOf("EFFECTS", "TRACKING").forEach { tool ->
                     Surface(color = Raised, shape = RoundedCornerShape(7.dp)) {
                         Text(tool, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = if (tool == "TRACKING") PurpleLight else Txt, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
