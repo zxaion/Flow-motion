@@ -54,7 +54,8 @@ class JsonProjectRepositoryTest {
                 x = com.zxaion.flowmotion.core.model.AnimatedFloat(
                     listOf(com.zxaion.flowmotion.core.model.FloatKeyframe(12, 120f))
                 ),
-                trackingPoints = listOf(com.zxaion.flowmotion.core.model.TrackPoint(12, 0.25f, 0.75f))
+                trackingPoints = listOf(com.zxaion.flowmotion.core.model.TrackPoint(12, 0.25f, 0.75f)),
+                anchor3D = com.zxaion.flowmotion.core.model.Anchor3D("anchor-1", "Pivot", 1f, 2f, 3f)
             )
         )
         val project = EditorProject(layers = listOf(layer))
