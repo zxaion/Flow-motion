@@ -66,4 +66,5 @@ Application home/project browser, project setup, lifecycle state holder, version
 - Scalar evaluation is deterministic at boundaries and between keys. The left keyframe controls interpolation for its outgoing segment; easing presets use normalized progress.
 - The editor exposes keyframe insertion/removal at the current playhead, easing preset selection, and a curve preview. This is an authoring preview only; the export renderer does not yet evaluate animated channels.
 - Parent assignment rejects self-parenting and cycles. World-position evaluation resolves animated local X/Y through the parent chain without mutating persisted local transforms.
-- Manual point tracking UI, editable spline handles, null-object workflow, and AI inference/runtime integration remain outstanding.
+- Manual point placement is stored as normalized, frame-indexed track points and can be edited at the current playhead. Null-object layers can be created and used as parents.
+- Editable spline handles, AI inference/runtime integration, and wiring evaluated motion into preview/export remain outstanding.
