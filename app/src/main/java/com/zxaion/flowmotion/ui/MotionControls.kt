@@ -15,18 +15,21 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.sp
 import com.zxaion.flowmotion.core.model.AnimatedFloat
 import com.zxaion.flowmotion.core.model.EditorLayer
@@ -35,6 +38,8 @@ import com.zxaion.flowmotion.core.model.FloatKeyframe
 import com.zxaion.flowmotion.core.model.Interpolation
 import com.zxaion.flowmotion.core.model.LayerType
 import com.zxaion.flowmotion.core.model.TrackPoint
+import com.zxaion.flowmotion.core.model.Anchor3D
+import com.zxaion.flowmotion.core.model.Transform3D
 import com.zxaion.flowmotion.core.timeline.MotionMath
 
 private enum class MotionChannel(val label: String) {
@@ -50,6 +55,9 @@ internal fun MotionControls(
 ) {
     var channel by remember(layer.id) { mutableStateOf(MotionChannel.X) }
     var interpolation by remember(layer.id) { mutableStateOf(Interpolation.EASE_IN_OUT) }
+    var transform3D by remember(layer.id, layer.transform3D) { mutableStateOf(layer.transform3D) }
+    val defaultAnchor = layer.motion.anchor3D ?: Anchor3D(id = "${layer.id}-anchor", name = "Anchor")
+    var anchor3D by remember(layer.id, layer.motion.anchor3D) { mutableStateOf(defaultAnchor) }
     val keyFrame = frame.coerceIn(layer.startFrame, layer.endFrame)
     val baseValue = when (channel) {
         MotionChannel.X -> layer.transform.x
@@ -151,6 +159,39 @@ internal fun MotionControls(
         }
         Text("${track.keyframes.size} keyframe · frame $keyFrame · ${"%.2f".format(baseValue)}", color = Color(0xFFAA9BBE), fontSize = 9.sp)
 
+
+        Text("3D TRANSFORM · X / Y / Z", color = Color(0xFFB995F5), fontSize = 9.sp)
+        MotionAxisSlider("X", transform3D.x, -2000f..2000f, { transform3D = transform3D.copy(x = it) }) {
+            onProjectChange(project.copy(layers = project.layers.map { if (it.id == layer.id) it.copy(transform3D = transform3D) else it }))
+        }
+        MotionAxisSlider("Y", transform3D.y, -2000f..2000f, { transform3D = transform3D.copy(y = it) }) {
+            onProjectChange(project.copy(layers = project.layers.map { if (it.id == layer.id) it.copy(transform3D = transform3D) else it }))
+        }
+        MotionAxisSlider("Z", transform3D.z, -2000f..2000f, { transform3D = transform3D.copy(z = it) }) {
+            onProjectChange(project.copy(layers = project.layers.map { if (it.id == layer.id) it.copy(transform3D = transform3D) else it }))
+        }
+        MotionAxisSlider("RX", transform3D.rotationX, -360f..360f, { transform3D = transform3D.copy(rotationX = it) }) {
+            onProjectChange(project.copy(layers = project.layers.map { if (it.id == layer.id) it.copy(transform3D = transform3D) else it }))
+        }
+        MotionAxisSlider("RY", transform3D.rotationY, -360f..360f, { transform3D = transform3D.copy(rotationY = it) }) {
+            onProjectChange(project.copy(layers = project.layers.map { if (it.id == layer.id) it.copy(transform3D = transform3D) else it }))
+        }
+        MotionAxisSlider("RZ", transform3D.rotationZ, -360f..360f, { transform3D = transform3D.copy(rotationZ = it) }) {
+            onProjectChange(project.copy(layers = project.layers.map { if (it.id == layer.id) it.copy(transform3D = transform3D) else it }))
+        }
+        Text("3D ANCHOR · CUSTOM PIVOT", color = Color(0xFFB995F5), fontSize = 9.sp)
+        MotionAxisSlider("AX", anchor3D.x, -2000f..2000f, { anchor3D = anchor3D.copy(x = it) }) {
+            val updatedMotion = layer.motion.copy(anchor3D = anchor3D)
+            onProjectChange(project.copy(layers = project.layers.map { if (it.id == layer.id) it.copy(motion = updatedMotion) else it }))
+        }
+        MotionAxisSlider("AY", anchor3D.y, -2000f..2000f, { anchor3D = anchor3D.copy(y = it) }) {
+            val updatedMotion = layer.motion.copy(anchor3D = anchor3D)
+            onProjectChange(project.copy(layers = project.layers.map { if (it.id == layer.id) it.copy(motion = updatedMotion) else it }))
+        }
+        MotionAxisSlider("AZ", anchor3D.z, -2000f..2000f, { anchor3D = anchor3D.copy(z = it) }) {
+            val updatedMotion = layer.motion.copy(anchor3D = anchor3D)
+            onProjectChange(project.copy(layers = project.layers.map { if (it.id == layer.id) it.copy(motion = updatedMotion) else it }))
+        }
         Text("MANUAL TRACKING · TAP TO PLACE", color = Color(0xFFB995F5), fontSize = 9.sp)
         Canvas(
             Modifier.fillMaxWidth().height(82.dp)
@@ -202,5 +243,26 @@ internal fun MotionControls(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MotionAxisSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    onFinished: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(28.dp), color = Color(0xFFAA9BBE), fontSize = 8.sp)
+        Slider(
+            value = value.coerceIn(range),
+            onValueChange = onValueChange,
+            valueRange = range,
+            onValueChangeFinished = onFinished,
+            modifier = Modifier.weight(1f)
+        )
+        Text("%.1f".format(value), Modifier.width(40.dp), color = Color(0xFFF2EAFB), fontSize = 8.sp)
     }
 }
