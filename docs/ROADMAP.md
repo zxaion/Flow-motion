@@ -19,7 +19,7 @@
 - [x] Bounded project snapshot undo/redo history
 - [x] Transform inspector controls for X/Y, scale, rotation, and opacity
 - [x] Timeline playhead scrubbing and frame stepping
-- [ ] Keyframe authoring and animated transform evaluation
+- [x] Keyframe authoring and deterministic animated transform evaluation
 - [ ] Gesture-based drag/reorder and trim handles
 
 ## Phase 3 — Media and preview
@@ -37,12 +37,13 @@
 - [x] Track point and confidence data contracts
 - [x] Track smoothing utility
 - [x] Optional AI tracking provider interface (inference implementation not included)
-- [x] Editable 3D anchor data model (editor controls not yet wired)
+- [x] Editable 3D anchor model and X/Y/Z editor controls
 - [x] 3D layer transform and parent reference fields
 - [x] Cubic spline scalar interpolation
-- [ ] Manual point placement and tracking UI
-- [ ] Parent/child constraint graph evaluation and null-object workflow
-- [ ] Easing graph UI and visual spline handles
+- [x] Manual point placement and tracking UI
+- [x] Parent/child constraint validation, assignment workflow, and world-position evaluation
+- [x] Null-object layer creation and parent workflow
+- [ ] Easing graph UI with editable visual spline handles (preset easing graph preview is available)
 - [ ] AI tracking provider implementation and runtime integration
 
 ## Phase 5 — Export

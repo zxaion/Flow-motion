@@ -59,3 +59,13 @@ Application home/project browser, project setup, lifecycle state holder, version
 - Media3 ExoPlayer provides selected video/audio preview. Timeline frame position is the synchronization reference; playback drift is corrected periodically.
 - Audio waveform extraction decodes PCM incrementally and retains only a bounded peak envelope, not the decoded audio stream.
 - This phase previews one selected media source. Multi-layer compositing, transitions, effects, and mixed audio buses remain separate renderer work and are not represented as complete.
+
+## Motion authoring and hierarchy
+
+- Each layer stores independent keyframe channels for X, Y, scale X/Y, rotation, and opacity. Older project documents are migrated to empty channels and retain their static transforms.
+- Scalar evaluation is deterministic at boundaries and between keys. The left keyframe controls interpolation for its outgoing segment; easing presets use normalized progress.
+- The editor exposes keyframe insertion/removal at the current playhead, easing preset selection, and a curve preview. This is an authoring preview only; the export renderer does not yet evaluate animated channels.
+- Parent assignment rejects self-parenting and cycles. World-position evaluation resolves animated local X/Y through the parent chain without mutating persisted local transforms.
+- Manual point placement is stored as normalized, frame-indexed track points and can be edited at the current playhead. Null-object layers can be created and used as parents.
+- The editor exposes 3D translation/rotation axes and editable 3D anchor coordinates; these values are persisted with the layer.
+- Editable spline handles, AI inference/runtime integration, and wiring evaluated motion into preview/export remain outstanding.

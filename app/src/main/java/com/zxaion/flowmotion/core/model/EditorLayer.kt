@@ -34,6 +34,7 @@ data class EditorLayer(
     val endFrame: Int = 150,
     val transform: Transform2D = Transform2D(),
     val transform3D: Transform3D = Transform3D(),
+    val motion: LayerMotion = LayerMotion(),
     val parentLayerId: String? = null,
     val isVisible: Boolean = true,
     val isLocked: Boolean = false,

@@ -447,6 +447,9 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                         commitProject(EditorProjectOperations.updateLayer(project, activeLayer.id, transform))
                     }
                 }
+                project.layers.getOrNull(selected)?.takeIf { !it.isLocked }?.let { activeLayer ->
+                    MotionControls(project = project, layer = activeLayer, frame = frame, onProjectChange = ::commitProject)
+                }
                 Spacer(Modifier.height(5.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MiniControl("−10") { frame = (frame - 10).coerceAtLeast(0) }
@@ -470,6 +473,11 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                 }
                 ImportTool("TEXT", Txt) {
                     val layer = EditorLayer(name = "Text ${project.layers.size + 1}", type = LayerType.TEXT, endFrame = duration - 1)
+                    commitProject(EditorProjectOperations.addLayer(project, layer))
+                    selected = project.layers.lastIndex
+                }
+                ImportTool("NULL", PurpleLight) {
+                    val layer = EditorLayer(name = "Null ${project.layers.size + 1}", type = LayerType.NULL_OBJECT, endFrame = duration - 1)
                     commitProject(EditorProjectOperations.addLayer(project, layer))
                     selected = project.layers.lastIndex
                 }

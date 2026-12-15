@@ -56,6 +56,21 @@ object EditorProjectOperations {
     fun setLocked(project: EditorProject, layerId: String, locked: Boolean): EditorProject =
         project.copy(layers = project.layers.map { if (it.id == layerId) it.copy(isLocked = locked) else it })
 
+    /** Assigns or clears a parent only when the resulting graph remains valid. */
+    fun setParent(project: EditorProject, childLayerId: String, parentLayerId: String?): EditorProject {
+        val child = project.layers.firstOrNull { it.id == childLayerId } ?: return project
+        if (child.isLocked) return project
+        if (parentLayerId != null && project.layers.none { it.id == parentLayerId }) return project
+        if (parentLayerId == childLayerId) return project
+        val updated = project.layers.map { layer ->
+            if (layer.id == childLayerId) layer.copy(parentLayerId = parentLayerId) else layer
+        }
+        val constraints = updated.mapNotNull { layer -> layer.parentLayerId?.let { layer.id to it } }
+        return if (com.zxaion.flowmotion.core.timeline.MotionMath.validateConstraints(constraints)) {
+            project.copy(layers = updated)
+        } else project
+    }
+
     fun trimLayer(project: EditorProject, layerId: String, startFrame: Int, endFrame: Int): EditorProject {
         require(startFrame >= 0 && endFrame >= startFrame)
         require(endFrame < project.durationFrames)

@@ -44,6 +44,26 @@ class JsonProjectRepositoryTest {
         assertEquals(1_000L, saved.updatedAtEpochMs)
     }
 
+
+    @Test
+    fun persistsMotionKeyframesAndManualTrackingPoints() {
+        val layer = EditorLayer(
+            name = "Tracked shape",
+            type = LayerType.SHAPE,
+            motion = com.zxaion.flowmotion.core.model.LayerMotion(
+                x = com.zxaion.flowmotion.core.model.AnimatedFloat(
+                    listOf(com.zxaion.flowmotion.core.model.FloatKeyframe(12, 120f))
+                ),
+                trackingPoints = listOf(com.zxaion.flowmotion.core.model.TrackPoint(12, 0.25f, 0.75f)),
+                anchor3D = com.zxaion.flowmotion.core.model.Anchor3D("anchor-1", "Pivot", 1f, 2f, 3f)
+            )
+        )
+        val project = EditorProject(layers = listOf(layer))
+        repository.saveProject(project)
+        val loaded = repository.getProject(project.id)!!.project.layers.single()
+        assertEquals(layer.motion, loaded.motion)
+    }
+
     @Test
     fun updatesTimestampAndKeepsOriginalCreationTime() {
         val project = EditorProject(name = "Before")
@@ -86,7 +106,7 @@ class JsonProjectRepositoryTest {
         val id = "legacy-project"
         directory.mkdirs()
         File(directory, "$id.json").writeText(
-            """{"id":"$id","name":"Legacy","width":1080,"height":1920,"frameRate":30,"durationFrames":300,"layers":[]}"""
+            """{"id":"$id","name":"Legacy","width":1080,"height":1920,"frameRate":30,"durationFrames":300,"layers":[{"id":"legacy-layer","name":"Legacy layer","type":"SHAPE","startFrame":0,"endFrame":10,"transform":{"x":0.0,"y":0.0,"scaleX":1.0,"scaleY":1.0,"rotationDegrees":0.0,"opacity":1.0},"transform3D":{"x":0.0,"y":0.0,"z":0.0,"rotationX":0.0,"rotationY":0.0,"rotationZ":0.0}}]}"""
         )
 
         val migrated = repository.getProject(id)
@@ -94,6 +114,7 @@ class JsonProjectRepositoryTest {
         assertNotNull(migrated)
         assertEquals("#FF000000", migrated!!.project.backgroundColor)
         assertEquals("Legacy", migrated.project.name)
+        assertTrue(migrated.project.layers.single().motion.x.keyframes.isEmpty())
     }
 
     @Test
