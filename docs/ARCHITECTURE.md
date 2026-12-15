@@ -16,7 +16,7 @@ Flow Motion is an independent Android motion-graphics editor. The user-provided 
 | core/timeline | Frame-time math and interpolation |
 | editor | Project lifecycle ViewModel and application state |
 | persistence | Versioned JSON documents, migrations, validation, atomic storage |
-| media | Import, metadata, proxy/cache management |
+| media | Import, project media library, metadata, waveform and thumbnail cache management |
 | tracking | AI/manual tracking and editable 2D/3D anchors |
 | preview | Composition preview and render graph |
 | export | Encoding, progress, cancellation, validation |
@@ -26,11 +26,12 @@ Flow Motion is an independent Android motion-graphics editor. The user-provided 
 - One project per JSON document under the app-private filesDir/projects directory.
 - Schema version is stored in each document envelope.
 - Schema-0 bare project documents are migrated on read to the current model defaults.
+- Schema-1 projects migrate timeline-embedded media sources into the independent project media library (schema 2).
 - Writes use a same-directory temporary file, fsync, then atomic replacement where supported.
 - Corrupt documents are skipped in the project list and counted; they are never automatically deleted.
 - Project IDs are validated before being used in file paths.
 - Project structure, layer IDs, transforms, frame ranges, and parent references are validated before save/load.
-- Media URI, MIME type, and source duration are persisted on media layers. SAF read grants are retained at import; revoked provider grants require re-import.
+- Media assets are persisted independently from timeline clips, including URI, MIME type, and source duration. Timeline layers retain their own source references. SAF read grants are retained at import; revoked provider grants require re-import.
 
 ## Core invariants
 - Timeline time uses integer frames; seconds derive from frame rate.
@@ -54,9 +55,12 @@ Application home/project browser, project setup, project lifecycle management, v
 
 ## Media source and preview pipeline
 
-- Imported media is stored as a project layer source reference: persisted SAF content URI, MIME type, and optional source duration.
+- Imported media is stored in the project-level media library independently of timeline clips: persisted SAF content URI, MIME type, and optional source duration.
+- Adding a library asset to the timeline creates a new layer instance referencing the same source; deleting a timeline clip does not delete the library asset.
+- Schema-1 projects migrate unique media URIs from existing timeline layers into the schema-2 project media library.
 - URI read grants are persisted at import so project reopen can access the original provider-backed asset. If Android or the provider revokes a grant, the source must be re-imported.
-- Image/video thumbnails are decoded off the UI thread and retained in a bounded 24 MiB LRU bitmap cache.
+- Image/video thumbnails are decoded off the UI thread and retained in a bounded 24 MiB LRU bitmap cache with distinct image/video keys.
+- Audio waveform envelopes use a separate memory-sized LRU cache (2 MiB maximum) keyed by source URI and waveform resolution. Both caches trim or clear retained entries on Android memory-pressure callbacks.
 - Media3 ExoPlayer provides selected video/audio preview. Timeline frame position is the synchronization reference; playback drift is corrected periodically and media playback respects layer in/out frames.
 - Still-image layers are decoded off the UI thread through the bounded thumbnail cache and composited with text/shape layers in the editor canvas using visibility, frame range, transform, and opacity.
 - Audio waveform extraction decodes PCM incrementally and retains only a bounded peak envelope, not the decoded audio stream.
