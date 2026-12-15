@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -64,7 +65,8 @@ private data class ImportedMedia(
 )
 
 @Composable
-fun EditorScreen() {
+fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val exporter = remember(context) { AndroidMp4Exporter(context.applicationContext) }
@@ -78,7 +80,7 @@ fun EditorScreen() {
     var exportProgress by remember { mutableStateOf<ExportProgress?>(null) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
     var exportJob by remember { mutableStateOf<Job?>(null) }
-    val duration = 300
+    val duration = project.durationFrames
 
     fun registerMedia(uri: Uri, type: LayerType) {
         runCatching {
@@ -91,7 +93,7 @@ fun EditorScreen() {
         val media = ImportedMedia(uri = uri, name = name, type = type)
         importedMedia.add(media)
         selectedMedia = media
-        selected = 3 + importedMedia.lastIndex
+        selected = project.layers.size + importedMedia.lastIndex
     }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -125,26 +127,12 @@ fun EditorScreen() {
         }
     }
 
-    val layers = remember(importedMedia.size) {
-        buildList {
-            add(EditorLayer(name = "Text Layer", type = LayerType.TEXT, endFrame = 180))
-            add(EditorLayer(name = "Shape Layer", type = LayerType.SHAPE, endFrame = 240))
-            add(EditorLayer(name = "Background", type = LayerType.IMAGE, endFrame = duration))
-            importedMedia.forEach { media ->
-                add(EditorLayer(name = media.name, type = media.type, endFrame = duration))
-            }
+    val layers = remember(project.layers, importedMedia.size) {
+        project.layers + importedMedia.map { media ->
+            EditorLayer(name = media.name, type = media.type, endFrame = duration)
         }
     }
-    val project = remember(layers) {
-        EditorProject(
-            name = "Untitled Project",
-            width = 1080,
-            height = 1920,
-            frameRate = 30,
-            durationFrames = duration,
-            layers = layers
-        )
-    }
+    val exportProject = remember(project, layers) { project.copy(layers = layers) }
 
     val exportDestinationPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("video/mp4")
@@ -154,8 +142,8 @@ fun EditorScreen() {
         if (uri != null && preset != null) {
             exportJob = scope.launch {
                 try {
-                    val settings = ExportSettings.fromProject(project, preset)
-                    exporter.export(uri, project, settings) { progress ->
+                    val settings = ExportSettings.fromProject(exportProject, preset)
+                    exporter.export(uri, exportProject, settings) { progress ->
                         scope.launch { exportProgress = progress }
                     }
                     exportMessage = "MP4 berhasil disimpan."
@@ -177,10 +165,10 @@ fun EditorScreen() {
                 Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("‹", color = Txt, fontSize = 28.sp)
+                Text("‹", Modifier.clickable(onClick = onBack), color = Txt, fontSize = 28.sp)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text("Untitled Project", color = Txt, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("1080 × 1920  ·  30 FPS", color = Muted, fontSize = 10.sp)
+                    Text(project.name, color = Txt, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${project.width} × ${project.height}  ·  ${project.frameRate} FPS", color = Muted, fontSize = 10.sp)
                 }
                 TextButton(onClick = {}) { Text("UNDO", color = Muted, fontSize = 10.sp) }
                 TextButton(onClick = {}) { Text("REDO", color = Muted, fontSize = 10.sp) }
@@ -242,7 +230,7 @@ fun EditorScreen() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("00:${(frame / 30).toString().padStart(2, '0')}:${(frame % 30).toString().padStart(2, '0')}", color = PurpleLight, fontSize = 12.sp)
+                Text("00:${(frame / project.frameRate).toString().padStart(2, '0')}:${(frame % project.frameRate).toString().padStart(2, '0')}", color = PurpleLight, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                     MiniControl("−1") { frame = (frame - 1).coerceAtLeast(0) }
                     Button(
@@ -258,7 +246,7 @@ fun EditorScreen() {
             Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("TIMELINE", color = Txt, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("${importedMedia.size} MEDIA · 30 FPS", color = Muted, fontSize = 10.sp)
+                    Text("${importedMedia.size} MEDIA · ${project.frameRate} FPS", color = Muted, fontSize = 10.sp)
                 }
                 Spacer(Modifier.height(7.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -273,7 +261,7 @@ fun EditorScreen() {
                             .background(if (selected == index) Raised else Color.Transparent)
                             .clickable {
                                 selected = index
-                                selectedMedia = importedMedia.getOrNull(index - 3)
+                                selectedMedia = importedMedia.getOrNull(index - project.layers.size)
                             }.padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -295,7 +283,7 @@ fun EditorScreen() {
                                 .background(Color(0xFF120D1C)).border(1.dp, Color(0xFF352547), RoundedCornerShape(4.dp))
                         ) {
                             Box(
-                                Modifier.fillMaxWidth(layer.endFrame.toFloat() / duration).fillMaxHeight()
+                                Modifier.fillMaxWidth((layer.endFrame.toFloat() / duration).coerceIn(0f, 1f)).fillMaxHeight()
                                     .clip(RoundedCornerShape(4.dp)).background(TrackColors[index % TrackColors.size])
                             )
                         }
