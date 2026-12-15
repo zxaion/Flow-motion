@@ -136,6 +136,39 @@ class JsonProjectRepositoryTest {
     }
     
     @Test
+    fun persistsIndependentMediaLibraryAssetsAcrossProjectReload() {
+        val asset = com.zxaion.flowmotion.core.model.MediaAsset(
+            id = "library-image",
+            name = "Background",
+            type = LayerType.IMAGE,
+            uri = "content://media/images/background",
+            mimeType = "image/png"
+        )
+        val project = EditorProject(mediaAssets = listOf(asset))
+
+        repository.saveProject(project)
+
+        assertEquals(listOf(asset), repository.getProject(project.id)!!.project.mediaAssets)
+    }
+
+    @Test
+    fun migratesMediaSourcesFromLegacyTimelineLayersIntoLibrary() {
+        val id = "legacy-media"
+        directory.mkdirs()
+        File(directory, "$id.json").writeText(
+            """{"schemaVersion":1,"project":{"id":"$id","name":"Legacy media","width":1080,"height":1920,"frameRate":30,"durationFrames":300,"backgroundColor":"#FF000000","layers":[{"id":"legacy-video","name":"Video","type":"FOOTAGE","startFrame":0,"endFrame":120,"transform":{"x":0.0,"y":0.0,"scaleX":1.0,"scaleY":1.0,"rotationDegrees":0.0,"opacity":1.0},"mediaUri":"content://media/video/legacy","mediaMimeType":"video/mp4","mediaDurationMs":5000}]},"createdAtEpochMs":1000,"updatedAtEpochMs":1000}"""
+        )
+
+        val migrated = repository.getProject(id)!!.project
+
+        assertEquals(1, migrated.mediaAssets.size)
+        assertEquals("content://media/video/legacy", migrated.mediaAssets.single().uri)
+        assertEquals(LayerType.FOOTAGE, migrated.mediaAssets.single().type)
+        assertEquals("video/mp4", migrated.mediaAssets.single().mimeType)
+        assertEquals(5_000L, migrated.mediaAssets.single().durationMs)
+    }
+
+    @Test
     fun persistsMediaSourceReferenceAcrossProjectReload() {
         val layer = EditorLayer(
             name = "Clip",
