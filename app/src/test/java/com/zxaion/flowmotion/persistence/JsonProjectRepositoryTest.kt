@@ -94,6 +94,7 @@ class JsonProjectRepositoryTest {
         assertNotNull(migrated)
         assertEquals("#FF000000", migrated!!.project.backgroundColor)
         assertEquals("Legacy", migrated.project.name)
+        assertTrue(migrated.project.layers.single().motion.x.keyframes.isEmpty())
     }
 
     @Test
