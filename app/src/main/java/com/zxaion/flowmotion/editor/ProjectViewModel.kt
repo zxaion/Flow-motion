@@ -51,18 +51,13 @@ class ProjectViewModel(
                     val restoredProject = session.activeProjectId?.let { projectId ->
                         withContext(Dispatchers.IO) { repository.getProject(projectId) }?.project
                     }
-                    val restoredScreen = when {
-                        restoredProject != null -> AppScreen.EDITOR
-                        session.screen == AppScreen.EDITOR -> AppScreen.HOME
-                        else -> session.screen
-                    }
-                    if (restoredProject == null && session.activeProjectId != null) {
-                        sessionStore.save(restoredScreen, null)
-                    } else {
-                        sessionStore.save(restoredScreen, restoredProject?.id)
-                    }
+                    val resolvedSession = resolveEditorSession(
+                        session = session,
+                        projectExists = restoredProject != null
+                    )
+                    sessionStore.save(resolvedSession.screen, resolvedSession.activeProjectId)
                     mutableState.value = ProjectUiState(
-                        screen = restoredScreen,
+                        screen = resolvedSession.screen,
                         projects = projects.documents,
                         activeProject = restoredProject,
                         isLoading = false,
