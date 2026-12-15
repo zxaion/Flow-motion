@@ -37,7 +37,7 @@
 - [x] Track point and confidence data contracts
 - [x] Track smoothing utility
 - [x] Optional AI tracking provider interface (inference implementation not included)
-- [x] Editable 3D anchor data model (editor controls not yet wired)
+- [x] Editable 3D anchor model and X/Y/Z editor controls
 - [x] 3D layer transform and parent reference fields
 - [x] Cubic spline scalar interpolation
 - [x] Manual point placement and tracking UI
