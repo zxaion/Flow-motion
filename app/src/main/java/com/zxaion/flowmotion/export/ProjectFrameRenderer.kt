@@ -73,6 +73,7 @@ class ProjectFrameRenderer(
                 val save = canvas.save()
                 canvas.rotate(transform.rotationDegrees, pivotX * scaleX, pivotY * scaleY)
                 if (mediaBitmap != null) {
+                    paint.color = Color.WHITE
                     canvas.drawBitmap(mediaBitmap, null, scaledRect(rect), paint)
                     if (layer.type == LayerType.FOOTAGE) mediaBitmap.recycle()
                 } else {
@@ -134,7 +135,7 @@ class ProjectFrameRenderer(
         val localFrame = (frameIndex - layer.startFrame).coerceAtLeast(0)
         val timeUs = localFrame.toLong() * 1_000_000L / project.frameRate
         val boundedTimeUs = layer.mediaDurationMs?.takeIf { it > 0L }
-            ?.let { min(timeUs, it * 1_000L) } ?: timeUs
+            ?.let { min(timeUs, (it - 1L).coerceAtLeast(0L) * 1_000L) } ?: timeUs
         return retriever.getFrameAtTime(boundedTimeUs, MediaMetadataRetriever.OPTION_CLOSEST)
             ?: error("Video frame decode failed for layer '${layer.name}' at frame $frameIndex.")
     }
