@@ -6,6 +6,7 @@ import com.zxaion.flowmotion.core.model.EditorProject
 import com.zxaion.flowmotion.core.model.FloatKeyframe
 import com.zxaion.flowmotion.core.model.LayerType
 import com.zxaion.flowmotion.core.model.Transform2D
+import com.zxaion.flowmotion.core.model.Transform3D
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -17,6 +18,7 @@ class ExportTransformResolverTest {
             name = "Animated",
             type = LayerType.SHAPE,
             transform = Transform2D(x = 10f, y = 20f),
+            transform3D = Transform3D(x = 5f, y = -2f, rotationZ = 15f),
             motion = com.zxaion.flowmotion.core.model.LayerMotion(
                 x = AnimatedFloat(listOf(FloatKeyframe(0, 10f), FloatKeyframe(10, 110f))),
                 scaleX = AnimatedFloat(listOf(FloatKeyframe(0, 1f), FloatKeyframe(10, 3f))),
@@ -25,11 +27,11 @@ class ExportTransformResolverTest {
             )
         )
         val result = ExportTransformResolver.evaluate(EditorProject(layers = listOf(layer)), layer, 5)
-        assertEquals(60f, result.x, 0.0001f)
-        assertEquals(20f, result.y, 0.0001f)
+        assertEquals(65f, result.x, 0.0001f)
+        assertEquals(18f, result.y, 0.0001f)
         assertEquals(2f, result.scaleX, 0.0001f)
         assertEquals(1f, result.scaleY, 0.0001f)
-        assertEquals(45f, result.rotationDegrees, 0.0001f)
+        assertEquals(60f, result.rotationDegrees, 0.0001f)
         assertEquals(0.5f, result.opacity, 0.0001f)
     }
 
