@@ -9,7 +9,7 @@ An independent native Android motion-graphics editor built with Kotlin and Jetpa
 - Editor shell with image, video, and audio import through Android Storage Access Framework.
 - Persisted media source references (URI, MIME type, duration) with retained read grants.
 - Bounded thumbnail and waveform caches, selected video/audio playback preview, and timeline synchronization.
-- Initial motion data contracts for tracking points, 3D anchors, transforms, and keyframe interpolation.
+- Motion authoring for X/Y/scale/rotation/opacity keyframes, easing preset graph preview, and validated parent hierarchy.
 - Export foundation: frame scheduler, fallback Canvas renderer, Android MediaCodec AVC encoder, MP4 muxing, progress callbacks, cancellation checks, and output validation.
 - Editor export flow connected to MP4 destination selection, progress, cancellation, and result status.
 
@@ -19,3 +19,5 @@ An independent native Android motion-graphics editor built with Kotlin and Jetpa
 Open the repository in Android Studio with JDK 17 and Android SDK 35. CI runs JVM unit tests and assembles the debug APK using Gradle 8.9.
 
 See Architecture, Reference Audit, and Roadmap documentation.
+
+Manual point tracking, editable spline handles, null-object workflow, and AI tracking inference are not yet implemented.
