@@ -327,8 +327,8 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                         Row(Modifier.fillMaxWidth().padding(start = 36.dp, bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             MiniControl(if (layer.isVisible) "HIDE" else "SHOW") { commitProject(EditorProjectOperations.setVisibility(project, layer.id, !layer.isVisible)) }
                             MiniControl(if (layer.isLocked) "UNLOCK" else "LOCK") { commitProject(EditorProjectOperations.setLocked(project, layer.id, !layer.isLocked)) }
-                            MiniControl("↑") { commitProject(EditorProjectOperations.reorderLayer(project, layer.id, index - 1)) }
-                            MiniControl("↓") { commitProject(EditorProjectOperations.reorderLayer(project, layer.id, index + 1)) }
+                            MiniControl("↑") { commitProject(EditorProjectOperations.reorderLayer(project, layer.id, index - 1)); selected = (index - 1).coerceAtLeast(0) }
+                            MiniControl("↓") { commitProject(EditorProjectOperations.reorderLayer(project, layer.id, index + 1)); selected = (index + 1).coerceAtMost(project.layers.lastIndex) }
                             MiniControl("IN −") {
                                 val start = (layer.startFrame + 1).coerceAtMost(layer.endFrame)
                                 commitProject(EditorProjectOperations.trimLayer(project, layer.id, start, layer.endFrame))
@@ -369,12 +369,12 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                 ImportTool("SHAPE", Txt) {
                     val layer = EditorLayer(name = "Shape ${project.layers.size + 1}", type = LayerType.SHAPE, endFrame = duration - 1)
                     commitProject(EditorProjectOperations.addLayer(project, layer))
-                    selected = project.layers.size
+                    selected = project.layers.lastIndex
                 }
                 ImportTool("TEXT", Txt) {
                     val layer = EditorLayer(name = "Text ${project.layers.size + 1}", type = LayerType.TEXT, endFrame = duration - 1)
                     commitProject(EditorProjectOperations.addLayer(project, layer))
-                    selected = project.layers.size
+                    selected = project.layers.lastIndex
                 }
                 listOf("EFFECTS", "TRACKING").forEach { tool ->
                     Surface(color = Raised, shape = RoundedCornerShape(7.dp)) {
