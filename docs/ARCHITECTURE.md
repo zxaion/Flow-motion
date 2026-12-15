@@ -69,3 +69,10 @@ Application home/project browser, project setup, lifecycle state holder, version
 - Manual point placement is stored as normalized, frame-indexed track points and can be edited at the current playhead. Null-object layers can be created and used as parents.
 - The editor exposes 3D translation/rotation axes and editable 3D anchor coordinates; these values are persisted with the layer.
 - Editable spline handles, AI inference/runtime integration, and wiring evaluated motion into preview/export remain outstanding.
+
+## Export composition pipeline
+
+- The export frame renderer composites imported still images and decoded video frames in project layer order. Media sources are resolved from persisted Storage Access Framework URIs; unavailable or revoked sources fail export with the affected layer identified.
+- Image bitmaps are held in a per-export LRU cache capped at 48 MiB. Video retrievers are retained per source layer and released when the renderer closes; decoded video frames are recycled after each draw.
+- Per-frame export transforms evaluate X/Y, scale X/Y, rotation, and opacity keyframe channels. Parent translation is accumulated through the layer parent chain. The 3D anchor X/Y values define the local rotation pivot when present.
+- Current renderer limits: parent scale/rotation inheritance, perspective/3D projection, audio track muxing/mixing, effects, masks, and editable spline-handle curves are not yet implemented. Physical-device codec and memory profiling remain required.
