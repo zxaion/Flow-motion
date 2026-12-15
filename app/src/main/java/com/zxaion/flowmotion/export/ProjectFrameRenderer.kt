@@ -32,6 +32,10 @@ class ProjectFrameRenderer(
     private val imageCache = object : LruCache<String, Bitmap>(MAX_IMAGE_CACHE_KB) {
         override fun sizeOf(key: String, value: Bitmap): Int =
             (value.allocationByteCount / 1024).coerceAtLeast(1)
+
+        override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
+            if (oldValue !== newValue && !oldValue.isRecycled) oldValue.recycle()
+        }
     }
     private val videoRetrievers = mutableMapOf<String, MediaMetadataRetriever>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -43,11 +47,12 @@ class ProjectFrameRenderer(
         check(!closed) { "Renderer has already been closed." }
         require(frameIndex in 0 until settings.durationFrames)
         val bitmap = Bitmap.createBitmap(settings.width, settings.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(runCatching { Color.parseColor(project.backgroundColor) }.getOrDefault(Color.BLACK))
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(runCatching { Color.parseColor(project.backgroundColor) }.getOrDefault(Color.BLACK))
 
-        val evaluatedTransforms = ExportTransformResolver.evaluateAll(project, frameIndex)
-        project.layers.asSequence()
+            val evaluatedTransforms = ExportTransformResolver.evaluateAll(project, frameIndex)
+            project.layers.asSequence()
             .filter { it.isVisible && frameIndex in it.startFrame..it.endFrame }
             .forEach { layer ->
                 if (layer.type == LayerType.AUDIO || layer.type == LayerType.NULL_OBJECT ||
@@ -74,11 +79,11 @@ class ProjectFrameRenderer(
                 val save = canvas.save()
                 canvas.rotate(transform.rotationDegrees, pivotX * scaleX, pivotY * scaleY)
                 canvas.scale(if (transform.scaleX < 0f) -1f else 1f, if (transform.scaleY < 0f) -1f else 1f, pivotX * scaleX, pivotY * scaleY)
-                if (mediaBitmap != null) {
-                    paint.color = Color.WHITE
-                    canvas.drawBitmap(mediaBitmap, null, scaledRect(rect), paint)
-                    if (layer.type == LayerType.FOOTAGE) mediaBitmap.recycle()
-                } else {
+                try {
+                    if (mediaBitmap != null) {
+                        paint.color = Color.WHITE
+                        canvas.drawBitmap(mediaBitmap, null, scaledRect(rect), paint)
+                    } else {
                     paint.color = when (layer.type) {
                         LayerType.TEXT -> Color.rgb(150, 101, 232)
                         LayerType.SHAPE -> Color.rgb(91, 65, 126)
@@ -92,11 +97,19 @@ class ProjectFrameRenderer(
                         paint.textSize = (36f * scaleX).coerceAtLeast(12f)
                         canvas.drawText(layer.name, rect.left * scaleX + 18f * scaleX, rect.centerY() * scaleY, paint)
                     }
+                } finally {
+                    canvas.restoreToCount(save)
+                    paint.alpha = 255
+                    if (layer.type == LayerType.FOOTAGE && mediaBitmap != null && !mediaBitmap.isRecycled) {
+                        mediaBitmap.recycle()
+                    }
                 }
-                canvas.restoreToCount(save)
-                paint.alpha = 255
             }
-        return bitmap
+            return bitmap
+        } catch (error: Throwable) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            throw error
+        }
     }
 
     private fun loadImage(layer: EditorLayer, source: String): Bitmap {
