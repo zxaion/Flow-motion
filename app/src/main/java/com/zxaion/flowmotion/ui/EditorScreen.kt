@@ -118,7 +118,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
         val layer = selectedMediaLayer
         if (layer != null && (layer.type == LayerType.FOOTAGE || layer.type == LayerType.AUDIO)) {
             if (!playing) {
-                kotlinx.coroutines.flow.snapshotFlow { currentFrame }.collect { current ->
+                snapshotFlow { currentFrame }.collect { current ->
                     val offsetFrames = (current - layer.startFrame).coerceAtLeast(0)
                     previewPlayer.seekTo(offsetFrames * 1_000L / project.frameRate)
                 }

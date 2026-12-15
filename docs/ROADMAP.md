@@ -28,7 +28,7 @@
 - [x] Show imported media as timeline layers
 - [x] Persist media URI, MIME type, and source duration on project layers
 - [x] Bounded multi-item thumbnail cache
-- [x] Persistent media source references and permission recovery
+- [x] Persisted media source references and URI permission retention (re-import if revoked)
 - [x] Selected video/audio source preview with timeline transport synchronization
 - [ ] Multi-layer real-time video composition preview
 - [x] Audio waveform extraction and selected audio playback synchronization

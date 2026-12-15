@@ -48,7 +48,7 @@ Flow Motion is an independent Android motion-graphics editor. The user-provided 
 - Use bounded caches and deterministic cleanup for decoded frames.
 
 ## Current implementation
-Application home/project browser, project setup, lifecycle state holder, versioned JSON persistence, project/layer models, scalar keyframe interpolation, and the export foundation are implemented. Real composition preview, persistent imported-media URI management, media playback, tracking, undo/redo, and production export remain future work.
+Application home/project browser, project setup, lifecycle state holder, versioned JSON persistence, project/layer models, scalar keyframe interpolation, and the export foundation are implemented. Multi-layer composition preview, mixed audio buses, tracking, and media-aware production export remain future work.
 
 
 ## Media source and preview pipeline
