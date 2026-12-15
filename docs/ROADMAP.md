@@ -55,7 +55,8 @@
 - [x] Output validation for dimensions, duration, and first-frame decode
 - [x] 720p and 1080p portrait export presets
 - [x] Composite imported image/video assets into export frames
-- [ ] Audio track rendering and muxing
+- [x] AAC audio passthrough with timeline offsets (one MP4 audio track per audio layer; no mixing/transcoding)
+- [ ] Multi-track audio mixing and non-AAC transcoding
 - [ ] Full effects and masks render graph
 - [x] Animated 2D transform channels and parent-position graph in export frames
 - [ ] Device-level encoder compatibility tests and memory/performance profiling
