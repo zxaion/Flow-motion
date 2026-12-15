@@ -25,5 +25,6 @@ data class LayerMotion(
     val scaleY: AnimatedFloat = AnimatedFloat(),
     val rotationDegrees: AnimatedFloat = AnimatedFloat(),
     val opacity: AnimatedFloat = AnimatedFloat(),
-    val trackingPoints: List<TrackPoint> = emptyList()
+    val trackingPoints: List<TrackPoint> = emptyList(),
+    val anchor3D: Anchor3D? = null
 )
