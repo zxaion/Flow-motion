@@ -46,13 +46,14 @@ class ProjectFrameRenderer(
         val canvas = Canvas(bitmap)
         canvas.drawColor(runCatching { Color.parseColor(project.backgroundColor) }.getOrDefault(Color.BLACK))
 
+        val evaluatedTransforms = ExportTransformResolver.evaluateAll(project, frameIndex)
         project.layers.asSequence()
             .filter { it.isVisible && frameIndex in it.startFrame..it.endFrame }
             .forEach { layer ->
                 if (layer.type == LayerType.AUDIO || layer.type == LayerType.NULL_OBJECT ||
                     layer.type == LayerType.CAMERA) return@forEach
 
-                val transform = ExportTransformResolver.evaluate(project, layer, frameIndex)
+                val transform = requireNotNull(evaluatedTransforms[layer.id])
                 paint.alpha = (transform.opacity.coerceIn(0f, 1f) * 255f).toInt()
                 val mediaBitmap = when (layer.type) {
                     LayerType.IMAGE -> layer.mediaUri?.let { loadImage(layer, it) }
@@ -63,8 +64,8 @@ class ProjectFrameRenderer(
                 val rect = if (mediaBitmap != null) {
                     mediaDestinationRect(mediaBitmap, transform.x, transform.y, transform.scaleX, transform.scaleY)
                 } else {
-                    val width = (project.width * 0.42f * transform.scaleX).coerceAtLeast(1f)
-                    val height = (project.height * 0.12f * transform.scaleY).coerceAtLeast(1f)
+                    val width = (project.width * 0.42f * kotlin.math.abs(transform.scaleX)).coerceAtLeast(1f)
+                    val height = (project.height * 0.12f * kotlin.math.abs(transform.scaleY)).coerceAtLeast(1f)
                     RectF(transform.x, transform.y, transform.x + width, transform.y + height)
                 }
 
@@ -72,6 +73,7 @@ class ProjectFrameRenderer(
                 val pivotY = layer.motion.anchor3D?.y?.let { transform.y + it } ?: rect.centerY()
                 val save = canvas.save()
                 canvas.rotate(transform.rotationDegrees, pivotX * scaleX, pivotY * scaleY)
+                canvas.scale(if (transform.scaleX < 0f) -1f else 1f, if (transform.scaleY < 0f) -1f else 1f, pivotX * scaleX, pivotY * scaleY)
                 if (mediaBitmap != null) {
                     paint.color = Color.WHITE
                     canvas.drawBitmap(mediaBitmap, null, scaledRect(rect), paint)
@@ -150,8 +152,8 @@ class ProjectFrameRenderer(
         val maxWidth = project.width * MEDIA_FIT_FRACTION
         val maxHeight = project.height * MEDIA_FIT_FRACTION
         val fit = min(maxWidth / bitmap.width, maxHeight / bitmap.height)
-        val width = (bitmap.width * fit * scaleX).coerceAtLeast(1f)
-        val height = (bitmap.height * fit * scaleY).coerceAtLeast(1f)
+        val width = (bitmap.width * fit * kotlin.math.abs(scaleX)).coerceAtLeast(1f)
+        val height = (bitmap.height * fit * kotlin.math.abs(scaleY)).coerceAtLeast(1f)
         return RectF(x, y, x + width, y + height)
     }
 
