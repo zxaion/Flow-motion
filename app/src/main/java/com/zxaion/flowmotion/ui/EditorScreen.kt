@@ -17,8 +17,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,8 +36,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zxaion.flowmotion.core.model.EditorLayer
+import com.zxaion.flowmotion.core.model.EditorProject
 import com.zxaion.flowmotion.core.model.LayerType
+import com.zxaion.flowmotion.export.AndroidMp4Exporter
+import com.zxaion.flowmotion.export.ExportPreset
+import com.zxaion.flowmotion.export.ExportProgress
+import com.zxaion.flowmotion.export.ExportSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val Bg = Color(0xFF100B19)
@@ -56,11 +66,18 @@ private data class ImportedMedia(
 @Composable
 fun EditorScreen() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val exporter = remember(context) { AndroidMp4Exporter(context.applicationContext) }
     var frame by remember { mutableIntStateOf(0) }
     var selected by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     val importedMedia = remember { mutableStateListOf<ImportedMedia>() }
     var selectedMedia by remember { mutableStateOf<ImportedMedia?>(null) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var pendingPreset by remember { mutableStateOf<ExportPreset?>(null) }
+    var exportProgress by remember { mutableStateOf<ExportProgress?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    var exportJob by remember { mutableStateOf<Job?>(null) }
     val duration = 300
 
     fun registerMedia(uri: Uri, type: LayerType) {
@@ -118,6 +135,41 @@ fun EditorScreen() {
             }
         }
     }
+    val project = remember(layers) {
+        EditorProject(
+            name = "Untitled Project",
+            width = 1080,
+            height = 1920,
+            frameRate = 30,
+            durationFrames = duration,
+            layers = layers
+        )
+    }
+
+    val exportDestinationPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("video/mp4")
+    ) { uri ->
+        val preset = pendingPreset
+        pendingPreset = null
+        if (uri != null && preset != null) {
+            exportJob = scope.launch {
+                try {
+                    val settings = ExportSettings.fromProject(project, preset)
+                    exporter.export(uri, project, settings) { progress ->
+                        scope.launch { exportProgress = progress }
+                    }
+                    exportMessage = "MP4 berhasil disimpan."
+                } catch (cancelled: CancellationException) {
+                    exportMessage = "Export dibatalkan."
+                } catch (error: Exception) {
+                    exportMessage = error.message?.take(220) ?: "Export gagal. Periksa ruang penyimpanan dan coba lagi."
+                } finally {
+                    exportProgress = null
+                    exportJob = null
+                }
+            }
+        }
+    }
 
     Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Txt) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -133,7 +185,8 @@ fun EditorScreen() {
                 TextButton(onClick = {}) { Text("UNDO", color = Muted, fontSize = 10.sp) }
                 TextButton(onClick = {}) { Text("REDO", color = Muted, fontSize = 10.sp) }
                 Button(
-                    onClick = {},
+                    onClick = { showExportDialog = true },
+                    enabled = exportJob == null,
                     colors = ButtonDefaults.buttonColors(containerColor = Purple),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)
                 ) { Text("EXPORT", fontSize = 10.sp) }
@@ -277,6 +330,79 @@ fun EditorScreen() {
                 }
             }
         }
+    }
+
+    if (showExportDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = { Text("Export video", color = Txt) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pilih resolusi output MP4.", color = Txt)
+                    Text(
+                        "Catatan: tahap ini merender model layer dasar. Media impor, audio, efek, mask, dan animasi keyframe belum ikut dikomposisikan.",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExportDialog = false
+                    pendingPreset = ExportPreset.FULL_HD_1080
+                    exportDestinationPicker.launch("FlowMotion_1080p.mp4")
+                }) { Text("1080p", color = PurpleLight) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showExportDialog = false
+                        pendingPreset = ExportPreset.HD_720
+                        exportDestinationPicker.launch("FlowMotion_720p.mp4")
+                    }) { Text("720p", color = PurpleLight) }
+                    TextButton(onClick = { showExportDialog = false }) { Text("BATAL", color = Muted) }
+                }
+            },
+            containerColor = Panel
+        )
+    }
+
+    if (exportJob != null) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Sedang export", color = Txt) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val progress = exportProgress
+                    Text(
+                        if (progress == null) "Menyiapkan encoder…" else
+                            "${progress.completedFrames} / ${progress.totalFrames} frame",
+                        color = Muted
+                    )
+                    LinearProgressIndicator(
+                        progress = { progress?.fraction?.coerceIn(0f, 1f) ?: 0f },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = PurpleLight
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { exportJob?.cancel() }) { Text("BATALKAN", color = PurpleLight) }
+            },
+            containerColor = Panel
+        )
+    }
+
+    exportMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { exportMessage = null },
+            title = { Text("Status export", color = Txt) },
+            text = { Text(message, color = Muted) },
+            confirmButton = {
+                TextButton(onClick = { exportMessage = null }) { Text("OK", color = PurpleLight) }
+            },
+            containerColor = Panel
+        )
     }
 }
 
