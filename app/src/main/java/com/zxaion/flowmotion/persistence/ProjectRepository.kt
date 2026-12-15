@@ -77,7 +77,7 @@ class JsonProjectRepository(
 
         val target = projectFile(project.id)
         val existing = if (target.exists()) runCatching { readDocument(target) }.getOrNull() else null
-        val now = clock().coerceAtLeast(existing?.createdAtEpochMs ?: 0L)
+        val now = clock().coerceAtLeast(existing?.updatedAtEpochMs ?: 0L)
         val document = ProjectDocument(
             project = project,
             createdAtEpochMs = existing?.createdAtEpochMs ?: now,
@@ -131,7 +131,7 @@ class JsonProjectRepository(
         require(file.length() in 1..MAX_PROJECT_BYTES.toLong()) { "Invalid project file size." }
         val root = JsonParser.parseString(file.readText(Charsets.UTF_8)).asJsonObject
         val schemaVersion = root.get("schemaVersion")?.takeUnless { it.isJsonNull }?.asInt ?: 0
-        require(schemaVersion <= CURRENT_SCHEMA_VERSION) {
+        require(schemaVersion in 0..CURRENT_SCHEMA_VERSION) {
             "This project was created by a newer version of Flow Motion."
         }
 
@@ -151,6 +151,7 @@ class JsonProjectRepository(
             ?: file.lastModified().coerceAtLeast(0L)
         val updatedAt = root.get("updatedAtEpochMs")?.takeUnless { it.isJsonNull }?.asLong
             ?: createdAt
+        require(createdAt >= 0L && updatedAt >= createdAt) { "Project timestamps are invalid." }
         return ProjectDocument(project, createdAt, updatedAt)
     }
 
