@@ -13,7 +13,7 @@ An independent native Android motion-graphics editor built with Kotlin and Jetpa
 - Export pipeline: frame scheduler, Canvas multi-layer image/video compositor, animated 2D transform evaluation, parent-position inheritance, Android MediaCodec AVC encoding, MP4 muxing, progress callbacks, cancellation checks, and output validation.
 - Editor export flow connected to MP4 destination selection, progress, cancellation, and result status.
 
-**Current limitations:** export now composites imported images/videos and evaluates animated 2D transforms, but it does not yet mix/mux audio, render effects or masks, inherit parent scale/rotation, or perform perspective 3D rendering. The live preview still handles one selected media source at a time. If Android or a document provider revokes a persisted URI grant, the source must be re-imported. Device-level provider/codec tests and memory/performance profiling remain outstanding.
+**Current limitations:** export now composites imported images/videos and evaluates animated 2D transforms, and it can passthrough AAC audio sources as separate tracks with timeline offsets. It does not mix audio tracks or transcode non-AAC sources, render effects or masks, inherit parent scale/rotation, or perform perspective 3D rendering. The live preview still handles one selected media source at a time. If Android or a document provider revokes a persisted URI grant, the source must be re-imported. Device-level provider/codec tests and memory/performance profiling remain outstanding.
 
 ## Build
 Open the repository in Android Studio with JDK 17 and Android SDK 35. CI runs JVM unit tests and assembles the debug APK using Gradle 8.9.
