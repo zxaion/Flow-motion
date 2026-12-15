@@ -1,6 +1,8 @@
 package com.zxaion.flowmotion.ui
 
 import android.content.Intent
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -70,6 +72,7 @@ import kotlinx.coroutines.flow.collect
 import com.zxaion.flowmotion.media.MediaThumbnailCache
 import com.zxaion.flowmotion.media.AudioWaveformExtractor
 import com.zxaion.flowmotion.media.AudioWaveformCache
+import com.zxaion.flowmotion.media.MediaLibraryIndex
 
 private val Bg = Color(0xFF100B19)
 private val Panel = Color(0xFF1B1328)
@@ -103,6 +106,28 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    DisposableEffect(context.applicationContext) {
+        val appContext = context.applicationContext
+        val memoryCallbacks = object : ComponentCallbacks2 {
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+            override fun onLowMemory() {
+                MediaThumbnailCache.clear()
+                AudioWaveformCache.clear()
+            }
+            override fun onTrimMemory(level: Int) {
+                if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                    MediaThumbnailCache.trimMemory()
+                    AudioWaveformCache.trimMemory()
+                }
+                if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+                    MediaThumbnailCache.clear()
+                    AudioWaveformCache.clear()
+                }
+            }
+        }
+        appContext.registerComponentCallbacks(memoryCallbacks)
+        onDispose { appContext.unregisterComponentCallbacks(memoryCallbacks) }
+    }
     val exporter = remember(context) { AndroidMp4Exporter(context.applicationContext) }
     var frame by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
@@ -543,7 +568,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                     }
                 }
                 MediaLibrary(
-                    assets = project.layers.filter { it.mediaUri != null }.distinctBy { it.mediaUri },
+                    assets = MediaLibraryIndex.uniqueAssets(project.layers),
                     expanded = showMediaLibrary,
                     onExpandedChange = { showMediaLibrary = it },
                     onAddToTimeline = { source ->
