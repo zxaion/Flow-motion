@@ -16,10 +16,12 @@
 - Transform inspector and keyframe authoring
 
 ## Phase 3 — Media and preview
-- Import image, video, and audio through Storage Access Framework
-- Thumbnail generation and bounded media cache
-- Real-time composition preview
-- Audio waveform and playback synchronization
+- [x] Import image, video, and audio through Storage Access Framework
+- [x] Generate a sampled image preview and video thumbnail on demand
+- [x] Show imported media as timeline layers
+- [ ] Bounded multi-item thumbnail cache
+- [ ] Real-time video composition preview and playback synchronization
+- [ ] Audio waveform generation and playback synchronization
 
 ## Phase 4 — Motion systems
 - Manual point tracking and track smoothing
@@ -36,7 +38,7 @@
 
 ## Foundation acceptance criteria
 - App module and package structure are defined.
-- Timeline data uses frame indices, not floating-point seconds.
+- Timeline time uses integer frame indices; seconds derive from frame rate.
 - Keyframe interpolation is deterministic at boundaries and between keys.
-- UI shell is separate from core data contracts.
+- UI state does not own decoding or rendering work.
 - No claim of production-ready rendering or tracking until implemented and tested.
