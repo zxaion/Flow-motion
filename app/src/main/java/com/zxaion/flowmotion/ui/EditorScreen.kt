@@ -79,6 +79,8 @@ private val PurpleLight = Color(0xFFB995F5)
 private val Txt = Color(0xFFF2EAFB)
 private val Muted = Color(0xFFAA9BBE)
 private val TrackColors = listOf(Color(0xFF7650B8), Color(0xFF4D3975), Color(0xFF57416F))
+private const val MAX_COMPOSITE_PREVIEW_BYTES = 24L * 1024L * 1024L
+private data class CompositionPreviewImages(val bitmaps: Map<String, Bitmap>, val memoryLimited: Boolean)
 
 @Composable
 fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectChange: (EditorProject) -> Unit) {
@@ -127,7 +129,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
             previewPlayer.playWhenReady = playing && isTimedMedia && isInsideLayer
         }
     }
-    LaunchedEffect(selectedMediaLayer?.mediaUri, playing, project.frameRate, selectedMediaLayer?.startFrame) {
+    LaunchedEffect(selectedMediaLayer?.mediaUri, playing, project.frameRate, selectedMediaLayer?.startFrame, selectedMediaLayer?.endFrame) {
         val layer = selectedMediaLayer
         if (layer != null && (layer.type == LayerType.FOOTAGE || layer.type == LayerType.AUDIO)) {
             if (!playing) {
@@ -222,20 +224,35 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
         uri?.let { registerMedia(it, LayerType.AUDIO) }
     }
 
-    val imageSources = project.layers.filter { it.isVisible && it.type == LayerType.IMAGE && it.mediaUri != null }
+    val imageSources = project.layers
+        .filter { it.isVisible && frame in it.startFrame..it.endFrame && it.type == LayerType.IMAGE && it.mediaUri != null }
         .map { it.id to requireNotNull(it.mediaUri) }
-    val compositionBitmaps by produceState<Map<String, Bitmap>>(initialValue = emptyMap(), key1 = imageSources) {
+    val compositionPreview by produceState(
+        initialValue = CompositionPreviewImages(emptyMap(), false),
+        key1 = imageSources
+    ) {
         val loaded = mutableMapOf<String, Bitmap>()
+        var retainedBytes = 0L
+        var memoryLimited = false
         imageSources.forEach { (layerId, uri) ->
             try {
-                MediaThumbnailCache.load(context, Uri.parse(uri), false)?.let { loaded[layerId] = it }
+                val bitmap = MediaThumbnailCache.load(context, Uri.parse(uri), false)
+                if (bitmap != null) {
+                    val bytes = bitmap.allocationByteCount.toLong()
+                    if (retainedBytes + bytes <= MAX_COMPOSITE_PREVIEW_BYTES) {
+                        loaded[layerId] = bitmap
+                        retainedBytes += bytes
+                    } else {
+                        memoryLimited = true
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 // A missing source remains represented by an empty canvas layer.
             }
         }
-        value = loaded
+        value = CompositionPreviewImages(loaded, memoryLimited)
     }
     val waveform by produceState<List<Float>>(
         initialValue = emptyList(),
@@ -363,7 +380,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                                     alpha = layer.transform.opacity
                                 }
                                 when (layer.type) {
-                                    LayerType.IMAGE -> compositionBitmaps[layer.id]?.let { bitmap ->
+                                    LayerType.IMAGE -> compositionPreview.bitmaps[layer.id]?.let { bitmap ->
                                         Image(
                                             bitmap = bitmap.asImageBitmap(),
                                             contentDescription = layer.name,
@@ -399,6 +416,14 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                                         )
                                     }
                                 }
+                            }
+                            if (compositionPreview.memoryLimited) {
+                                Text(
+                                    "PREVIEW MEMORY LIMIT · SOME IMAGE LAYERS HIDDEN",
+                                    Modifier.align(Alignment.TopCenter).padding(4.dp),
+                                    color = Muted,
+                                    fontSize = 8.sp
+                                )
                             }
                             if (project.layers.none { it.isVisible && it.type in setOf(LayerType.IMAGE, LayerType.SHAPE, LayerType.TEXT, LayerType.FOOTAGE) }) {
                                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
