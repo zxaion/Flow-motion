@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.zxaion.flowmotion.core.model.EditorLayer
 import com.zxaion.flowmotion.core.model.EditorProject
 import com.zxaion.flowmotion.core.model.LayerType
+import com.zxaion.flowmotion.core.model.MediaAsset
 import com.zxaion.flowmotion.core.model.Transform2D
 import com.zxaion.flowmotion.editor.EditorProjectOperations
 import com.zxaion.flowmotion.editor.ProjectUndoRedo
@@ -223,11 +224,21 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                     LayerType.FOOTAGE -> "video/*"
                     else -> "audio/*"
                 }
+                val asset = MediaAsset(
+                    name = name,
+                    type = type,
+                    uri = uri.toString(),
+                    mimeType = mimeType,
+                    durationMs = metadata
+                )
                 val layer = EditorLayer(
                     name = name, type = type, endFrame = duration - 1,
                     mediaUri = uri.toString(), mediaMimeType = mimeType, mediaDurationMs = metadata
                 )
-                val next = EditorProjectOperations.addLayer(project, layer)
+                val next = EditorProjectOperations.addLayer(
+                    project.copy(mediaAssets = MediaLibraryIndex.uniqueAssets(project.mediaAssets + asset)),
+                    layer
+                )
                 commitProject(next)
                 selectedLayerId = layer.id
                 playing = false
@@ -568,14 +579,22 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                     }
                 }
                 MediaLibrary(
-                    assets = MediaLibraryIndex.uniqueAssets(project.layers),
+                    assets = MediaLibraryIndex.uniqueAssets(project.mediaAssets),
                     expanded = showMediaLibrary,
                     onExpandedChange = { showMediaLibrary = it },
                     onAddToTimeline = { source ->
-                        val next = EditorProjectOperations.duplicateLayer(project, source.id)
+                        val layer = EditorLayer(
+                            name = source.name,
+                            type = source.type,
+                            endFrame = duration - 1,
+                            mediaUri = source.uri,
+                            mediaMimeType = source.mimeType,
+                            mediaDurationMs = source.durationMs
+                        )
+                        val next = EditorProjectOperations.addLayer(project, layer)
                         if (next != project) {
                             commitProject(next)
-                            selectedLayerId = next.layers.last().id
+                            selectedLayerId = layer.id
                             playing = false
                         }
                     }
@@ -715,7 +734,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
 
 @Composable
 private fun MediaLibrary(
-    assets: List<EditorLayer>,
+    assets: List<MediaAsset>,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onAddToTimeline: (EditorLayer) -> Unit
@@ -753,12 +772,12 @@ private fun MediaLibraryItem(asset: EditorLayer, onAdd: () -> Unit) {
     val context = LocalContext.current
     val thumbnail by produceState<Bitmap?>(
         initialValue = null,
-        key1 = asset.mediaUri,
+        key1 = asset.uri,
         key2 = asset.type
     ) {
         value = if (asset.type == LayerType.IMAGE || asset.type == LayerType.FOOTAGE) {
             try {
-                asset.mediaUri?.let { MediaThumbnailCache.load(context, Uri.parse(it), asset.type == LayerType.FOOTAGE) }
+                MediaThumbnailCache.load(context, Uri.parse(asset.uri), asset.type == LayerType.FOOTAGE)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -802,7 +821,7 @@ private fun MediaLibraryItem(asset: EditorLayer, onAdd: () -> Unit) {
                     LayerType.FOOTAGE -> "VIDEO"
                     LayerType.AUDIO -> "AUDIO"
                     else -> asset.type.name
-                } + (asset.mediaDurationMs?.let { " · ${it / 1_000}s" } ?: ""),
+                } + (asset.durationMs?.let { " · ${it / 1_000}s" } ?: ""),
                 color = Muted, fontSize = 8.sp
             )
         }
