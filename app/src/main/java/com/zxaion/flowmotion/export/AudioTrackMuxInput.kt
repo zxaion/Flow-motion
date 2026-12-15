@@ -1,12 +1,14 @@
 package com.zxaion.flowmotion.export
 
 import android.content.Context
+import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
 import com.zxaion.flowmotion.core.model.EditorLayer
 import com.zxaion.flowmotion.core.model.EditorProject
+import com.zxaion.flowmotion.core.model.LayerType
 import java.io.Closeable
 import java.nio.ByteBuffer
 import kotlinx.coroutines.currentCoroutineContext
@@ -37,9 +39,9 @@ internal class AudioTrackMuxInput private constructor(
         val layerDurationUs = FrameScheduler.presentationTimeUs(activeFrames, settings.frameRate)
         val sourceLimitUs = layer.mediaDurationMs?.takeIf { it > 0L }
             ?.let { minOf(layerDurationUs, it * 1_000L) } ?: layerDurationUs
-        val timelineOffsetUs = FrameScheduler.presentationTimeUs(layer.startFrame, settings.frameRate)
+        val timelineOffsetUs = AudioTimelineMath.timelineOffsetUs(layer.startFrame, settings.frameRate)
         val buffer = ByteBuffer.allocateDirect(MAX_SAMPLE_BYTES)
-        val info = MediaCodecBufferInfoFactory.create()
+        val info = MediaCodec.BufferInfo()
 
         while (true) {
             currentCoroutineContext().ensureActive()
@@ -51,8 +53,11 @@ internal class AudioTrackMuxInput private constructor(
             check(size <= buffer.capacity()) { "AAC sample exceeds the safe export buffer size." }
             buffer.position(0)
             buffer.limit(size)
-            info.set(size, timelineOffsetUs + sampleTimeUs)
-            muxer.writeSampleData(muxerTrackIndex, buffer, info.toAndroidBufferInfo())
+            info.offset = 0
+            info.size = size
+            info.presentationTimeUs = timelineOffsetUs + sampleTimeUs
+            info.flags = 0
+            muxer.writeSampleData(muxerTrackIndex, buffer, info)
             extractor.advance()
         }
     }
@@ -69,7 +74,7 @@ internal class AudioTrackMuxInput private constructor(
             try {
                 project.layers.asSequence()
                     .filter {
-                        it.isVisible && it.type.name == "AUDIO" && it.mediaUri != null &&
+                        it.isVisible && it.type == LayerType.AUDIO && it.mediaUri != null &&
                             it.startFrame < settings.durationFrames
                     }
                     .forEach { layer ->
@@ -101,17 +106,3 @@ internal class AudioTrackMuxInput private constructor(
     }
 }
 
-/** Small adapter so audio sample metadata is explicit and testable without Android codecs. */
-private class MediaCodecBufferInfoFactory {
-    companion object {
-        fun create() = android.media.MediaCodec.BufferInfo()
-    }
-}
-
-private fun android.media.MediaCodec.BufferInfo.set(size: Int, presentationTimeUs: Long) {
-    offset = 0
-    this.size = size
-    this.presentationTimeUs = presentationTimeUs
-    flags = 0
-}
-private fun android.media.MediaCodec.BufferInfo.toAndroidBufferInfo() = this
