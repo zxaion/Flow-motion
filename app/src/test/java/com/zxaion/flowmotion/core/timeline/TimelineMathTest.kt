@@ -41,12 +41,12 @@ class TimelineMathTest {
     @Test
     fun cubicSplinePassesThroughSegmentEndpoints() {
         val track = AnimatedFloat(listOf(
-            FloatKeyframe(0, 0f, Interpolation.CUBIC_SPLINE),
-            FloatKeyframe(10, 10f),
-            FloatKeyframe(20, 20f)
+            FloatKeyframe(0, -10f, Interpolation.CUBIC_SPLINE),
+            FloatKeyframe(10, 0f),
+            FloatKeyframe(20, 10f),
+            FloatKeyframe(30, 20f)
         ))
-        assertEquals(0f, TimelineMath.evaluate(track, 0))
-        assertEquals(10f, TimelineMath.evaluate(track, 10))
-        assertEquals(5f, TimelineMath.evaluate(track, 5), 0.0001f)
+        assertEquals(0f, TimelineMath.evaluate(track, 10))
+        assertEquals(5f, TimelineMath.evaluate(track, 15), 0.0001f)
     }
 }
