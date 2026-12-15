@@ -73,6 +73,20 @@ class EditorCoreTest {
         assertEquals(project, EditorProjectOperations.duplicateLayer(project, "missing"))
     }
 
+    @Test fun undoRedoRestoresDuplicatedLayerSnapshot() {
+        val original = EditorProject(layers = listOf(
+            EditorLayer(id = "layer", name = "Layer", type = LayerType.SHAPE)
+        ))
+        val duplicated = EditorProjectOperations.duplicateLayer(original, "layer")
+        val history = ProjectUndoRedo()
+
+        history.record(original, duplicated)
+        val undone = history.undo(duplicated)
+        assertEquals(original, undone)
+        val redone = history.redo(requireNotNull(undone))
+        assertEquals(duplicated, redone)
+    }
+
     @Test fun deleteParentAlsoRemovesDescendants() {
         val parent = EditorLayer(id = "parent", name = "Parent", type = LayerType.NULL_OBJECT)
         val child = EditorLayer(id = "child", name = "Child", type = LayerType.SHAPE, parentLayerId = "parent")
