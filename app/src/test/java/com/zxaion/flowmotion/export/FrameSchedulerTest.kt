@@ -16,6 +16,16 @@ class FrameSchedulerTest {
         assertEquals(300, FrameScheduler.frameCount(300))
     }
 
+    @Test
+    fun exportPresetUsesProjectFrameRateAndDuration() {
+        val project = com.zxaion.flowmotion.core.model.EditorProject(frameRate = 24, durationFrames = 240)
+        val settings = ExportSettings.fromProject(project, ExportPreset.HD_720)
+        assertEquals(720, settings.width)
+        assertEquals(1280, settings.height)
+        assertEquals(24, settings.frameRate)
+        assertEquals(240, settings.durationFrames)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsInvalidFrameRate() {
         FrameScheduler.presentationTimeUs(1, 0)
