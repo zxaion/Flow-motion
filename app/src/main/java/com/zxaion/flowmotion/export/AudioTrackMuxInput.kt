@@ -34,12 +34,10 @@ internal class AudioTrackMuxInput private constructor(
     suspend fun writeSamples(muxer: MediaMuxer) {
         check(muxerTrackIndex >= 0) { "Audio track must be added before writing samples." }
         extractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-        val endExclusive = (layer.endFrame + 1).coerceAtMost(settings.durationFrames)
-        val activeFrames = (endExclusive - layer.startFrame).coerceAtLeast(0)
-        val layerDurationUs = FrameScheduler.presentationTimeUs(activeFrames, settings.frameRate)
-        val sourceLimitUs = layer.mediaDurationMs?.takeIf { it > 0L }
-            ?.let { minOf(layerDurationUs, it * 1_000L) } ?: layerDurationUs
-        val timelineOffsetUs = AudioTimelineMath.timelineOffsetUs(layer.startFrame, settings.frameRate)
+        val sourceLimitUs = AudioTimelineMath.clipDurationUs(
+            layer.startFrame, layer.endFrame, settings.durationFrames,
+            layer.mediaDurationMs, settings.frameRate
+        )
         val buffer = ByteBuffer.allocateDirect(MAX_SAMPLE_BYTES)
         val info = MediaCodec.BufferInfo()
 
@@ -55,7 +53,7 @@ internal class AudioTrackMuxInput private constructor(
             buffer.limit(size)
             info.offset = 0
             info.size = size
-            info.presentationTimeUs = timelineOffsetUs + sampleTimeUs
+            info.presentationTimeUs = AudioTimelineMath.presentationTimeUs(layer.startFrame, sampleTimeUs, settings.frameRate)
             info.flags = 0
             muxer.writeSampleData(muxerTrackIndex, buffer, info)
             extractor.advance()
