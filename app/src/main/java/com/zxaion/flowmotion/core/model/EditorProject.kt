@@ -9,13 +9,11 @@ data class EditorProject(
     val height: Int = 1920,
     val frameRate: Int = 30,
     val durationFrames: Int = 300,
-    val backgroundColor: String = "#FF000000",
     val layers: List<EditorLayer> = emptyList()
 ) {
     init {
         require(width > 0 && height > 0)
         require(frameRate in 1..240)
         require(durationFrames > 0)
-        require(backgroundColor.matches(Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")))
     }
 }

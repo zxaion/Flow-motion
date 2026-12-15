@@ -29,7 +29,7 @@ class AndroidMp4Exporter(private val context: Context) {
         settings: ExportSettings,
         onProgress: (ExportProgress) -> Unit = {}
     ): ExportReport = withContext(Dispatchers.IO) {
-        val renderer = ProjectFrameRenderer(context, project, settings)
+        val renderer = ProjectFrameRenderer(project, settings)
         val frameCount = FrameScheduler.frameCount(settings.durationFrames)
         val descriptor = requireNotNull(context.contentResolver.openFileDescriptor(outputUri, "w")) {
             "Cannot open the selected output destination."
@@ -41,7 +41,6 @@ class AndroidMp4Exporter(private val context: Context) {
         var muxerStarted = false
         var inputSurface: Surface? = null
         var trackIndex = -1
-        var audioInputs: List<AudioTrackMuxInput> = emptyList()
         val info = MediaCodec.BufferInfo()
 
         try {
@@ -60,7 +59,6 @@ class AndroidMp4Exporter(private val context: Context) {
             inputSurface = codec.createInputSurface()
             val activeMuxer = MediaMuxer(descriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = activeMuxer
-            audioInputs = AudioTrackMuxInput.openAll(context, project, settings)
             codec.start()
             val activeEgl = EglFrameSink(requireNotNull(inputSurface), settings.width, settings.height)
             egl = activeEgl
@@ -79,7 +77,6 @@ class AndroidMp4Exporter(private val context: Context) {
                     when {
                         outputStatus == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             check(!muxerStarted) { "Encoder output format changed more than once." }
-                            audioInputs.forEach { it.addTrack(activeMuxer) }
                             trackIndex = activeMuxer.addTrack(codec.outputFormat)
                             activeMuxer.start()
                             muxerStarted = true
@@ -101,12 +98,11 @@ class AndroidMp4Exporter(private val context: Context) {
             }
 
             codec.signalEndOfInputStream()
-            drainToEnd(codec, activeMuxer, info, trackIndex, muxerStarted, audioInputs) { index, started ->
+            drainToEnd(codec, activeMuxer, info, trackIndex, muxerStarted) { index, started ->
                 trackIndex = index
                 muxerStarted = started
             }
             check(muxerStarted) { "Encoder did not produce an output format." }
-            audioInputs.forEach { it.writeSamples(activeMuxer) }
             activeMuxer.stop()
             activeMuxer.release()
             muxer = null
@@ -128,9 +124,6 @@ class AndroidMp4Exporter(private val context: Context) {
             runCatching { muxer?.release() }
             runCatching { descriptor.close() }
             throw error
-        } finally {
-            audioInputs.forEach { it.close() }
-            renderer.close()
         }
     }
 
@@ -140,7 +133,6 @@ class AndroidMp4Exporter(private val context: Context) {
         info: MediaCodec.BufferInfo,
         initialTrackIndex: Int,
         initialMuxerStarted: Boolean,
-        audioInputs: List<AudioTrackMuxInput>,
         updateState: (Int, Boolean) -> Unit
     ) {
         var trackIndex = initialTrackIndex
@@ -152,7 +144,6 @@ class AndroidMp4Exporter(private val context: Context) {
                 MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     check(!muxerStarted) { "Encoder output format changed more than once." }
-                    audioInputs.forEach { it.addTrack(muxer) }
                     trackIndex = muxer.addTrack(codec.outputFormat)
                     muxer.start()
                     muxerStarted = true
