@@ -26,6 +26,13 @@ class FrameSchedulerTest {
         assertEquals(240, settings.durationFrames)
     }
 
+    @Test
+    fun audioSamplesAreOffsetToLayerStartAndClippedToLayerRange() {
+        assertEquals(2_000_000L, AudioTimelineMath.presentationTimeUs(60, 0L, 30))
+        assertEquals(2_250_000L, AudioTimelineMath.presentationTimeUs(60, 250_000L, 30))
+        assertEquals(1_000_000L, AudioTimelineMath.clipDurationUs(30, 89, 300, 2_000L, 30))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsInvalidFrameRate() {
         FrameScheduler.presentationTimeUs(1, 0)
