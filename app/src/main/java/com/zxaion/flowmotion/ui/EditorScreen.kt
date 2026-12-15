@@ -447,6 +447,9 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                         commitProject(EditorProjectOperations.updateLayer(project, activeLayer.id, transform))
                     }
                 }
+                project.layers.getOrNull(selected)?.takeIf { !it.isLocked }?.let { activeLayer ->
+                    MotionControls(project = project, layer = activeLayer, frame = frame, onProjectChange = ::commitProject)
+                }
                 Spacer(Modifier.height(5.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MiniControl("−10") { frame = (frame - 10).coerceAtLeast(0) }
