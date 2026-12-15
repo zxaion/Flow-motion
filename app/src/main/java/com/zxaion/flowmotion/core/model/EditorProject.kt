@@ -2,6 +2,15 @@ package com.zxaion.flowmotion.core.model
 
 import java.util.UUID
 
+data class MediaAsset(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val type: LayerType,
+    val uri: String,
+    val mimeType: String? = null,
+    val durationMs: Long? = null
+)
+
 data class EditorProject(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "Untitled Project",
@@ -10,7 +19,8 @@ data class EditorProject(
     val frameRate: Int = 30,
     val durationFrames: Int = 300,
     val backgroundColor: String = "#FF000000",
-    val layers: List<EditorLayer> = emptyList()
+    val layers: List<EditorLayer> = emptyList(),
+    val mediaAssets: List<MediaAsset> = emptyList()
 ) {
     init {
         require(width > 0 && height > 0)
