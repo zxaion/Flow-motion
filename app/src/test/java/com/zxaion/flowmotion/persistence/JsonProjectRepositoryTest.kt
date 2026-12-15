@@ -113,6 +113,41 @@ class JsonProjectRepositoryTest {
     fun rejectsPathTraversalProjectIds() {
         repository.getProject("../outside")
     }
+    
+    @Test
+    fun persistsMediaSourceReferenceAcrossProjectReload() {
+        val layer = EditorLayer(
+            name = "Clip",
+            type = LayerType.FOOTAGE,
+            endFrame = 120,
+            mediaUri = "content://com.android.providers.media.documents/document/video%3A42",
+            mediaMimeType = "video/mp4",
+            mediaDurationMs = 12_500L
+        )
+        val project = EditorProject(layers = listOf(layer))
+
+        repository.saveProject(project)
+
+        val loaded = repository.getProject(project.id)!!.project
+        assertEquals(layer.mediaUri, loaded.layers.single().mediaUri)
+        assertEquals("video/mp4", loaded.layers.single().mediaMimeType)
+        assertEquals(12_500L, loaded.layers.single().mediaDurationMs)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNonContentMediaSourceUris() {
+        val project = EditorProject(
+            layers = listOf(
+                EditorLayer(
+                    name = "External",
+                    type = LayerType.IMAGE,
+                    mediaUri = "https://example.invalid/image.png",
+                    mediaMimeType = "image/png"
+                )
+            )
+        )
+        repository.saveProject(project)
+    }
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsDuplicateLayerIds() {

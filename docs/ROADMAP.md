@@ -26,10 +26,12 @@
 - [x] Import image, video, and audio through Storage Access Framework
 - [x] Generate a sampled image preview and video thumbnail on demand
 - [x] Show imported media as timeline layers
-- [ ] Bounded multi-item thumbnail cache
-- [ ] Persistent media source references and permission recovery
-- [ ] Real-time video composition preview and playback synchronization
-- [ ] Audio waveform generation and playback synchronization
+- [x] Persist media URI, MIME type, and source duration on project layers
+- [x] Bounded multi-item thumbnail cache
+- [x] Persisted media source references and URI permission retention (re-import if revoked)
+- [x] Selected video/audio source preview with timeline transport synchronization
+- [ ] Multi-layer real-time video composition preview
+- [x] Audio waveform extraction and selected audio playback synchronization
 
 ## Phase 4 — Motion systems
 - [x] Track point and confidence data contracts

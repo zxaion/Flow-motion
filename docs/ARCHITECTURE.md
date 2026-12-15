@@ -48,4 +48,14 @@ Flow Motion is an independent Android motion-graphics editor. The user-provided 
 - Use bounded caches and deterministic cleanup for decoded frames.
 
 ## Current implementation
-Application home/project browser, project setup, lifecycle state holder, versioned JSON persistence, project/layer models, scalar keyframe interpolation, and the export foundation are implemented. Real composition preview, persistent imported-media URI management, media playback, tracking, undo/redo, and production export remain future work.
+Application home/project browser, project setup, lifecycle state holder, versioned JSON persistence, project/layer models, scalar keyframe interpolation, and the export foundation are implemented. Multi-layer composition preview, mixed audio buses, tracking, and media-aware production export remain future work.
+
+
+## Media source and preview pipeline
+
+- Imported media is stored as a project layer source reference: persisted SAF content URI, MIME type, and optional source duration.
+- URI read grants are persisted at import so project reopen can access the original provider-backed asset. If Android or the provider revokes a grant, the source must be re-imported.
+- Image/video thumbnails are decoded off the UI thread and retained in a bounded 24 MiB LRU bitmap cache.
+- Media3 ExoPlayer provides selected video/audio preview. Timeline frame position is the synchronization reference; playback drift is corrected periodically.
+- Audio waveform extraction decodes PCM incrementally and retains only a bounded peak envelope, not the decoded audio stream.
+- This phase previews one selected media source. Multi-layer compositing, transitions, effects, and mixed audio buses remain separate renderer work and are not represented as complete.

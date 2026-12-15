@@ -5,12 +5,17 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +64,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.collect
+import com.zxaion.flowmotion.media.MediaThumbnailCache
+import com.zxaion.flowmotion.media.AudioWaveformExtractor
+import com.zxaion.flowmotion.media.AudioWaveformCache
 
 private val Bg = Color(0xFF100B19)
 private val Panel = Color(0xFF1B1328)
@@ -65,12 +78,6 @@ private val PurpleLight = Color(0xFFB995F5)
 private val Txt = Color(0xFFF2EAFB)
 private val Muted = Color(0xFFAA9BBE)
 private val TrackColors = listOf(Color(0xFF7650B8), Color(0xFF4D3975), Color(0xFF57416F))
-
-private data class ImportedMedia(
-    val uri: Uri,
-    val name: String,
-    val type: LayerType
-)
 
 @Composable
 fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectChange: (EditorProject) -> Unit) {
@@ -90,8 +97,44 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
     var frame by remember { mutableIntStateOf(0) }
     var selected by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
-    val importedMedia = remember { mutableStateListOf<ImportedMedia>() }
-    var selectedMedia by remember { mutableStateOf<ImportedMedia?>(null) }
+    var mediaMessage by remember { mutableStateOf<String?>(null) }
+    val selectedMediaLayer = project.layers.getOrNull(selected)?.takeIf { it.mediaUri != null }
+    val currentFrame by rememberUpdatedState(frame)
+    val previewPlayer = remember(context) { ExoPlayer.Builder(context.applicationContext).build() }
+    DisposableEffect(previewPlayer) { onDispose { previewPlayer.release() } }
+    LaunchedEffect(selectedMediaLayer?.mediaUri) {
+        previewPlayer.pause()
+        previewPlayer.clearMediaItems()
+        val layer = selectedMediaLayer
+        if (layer != null && (layer.type == LayerType.FOOTAGE || layer.type == LayerType.AUDIO)) {
+            previewPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(requireNotNull(layer.mediaUri))))
+            previewPlayer.prepare()
+        }
+    }
+    LaunchedEffect(selectedMediaLayer?.mediaUri, playing) {
+        previewPlayer.playWhenReady = playing &&
+            (selectedMediaLayer?.type == LayerType.FOOTAGE || selectedMediaLayer?.type == LayerType.AUDIO)
+    }
+    LaunchedEffect(selectedMediaLayer?.mediaUri, playing, project.frameRate, selectedMediaLayer?.startFrame) {
+        val layer = selectedMediaLayer
+        if (layer != null && (layer.type == LayerType.FOOTAGE || layer.type == LayerType.AUDIO)) {
+            if (!playing) {
+                snapshotFlow { currentFrame }.collect { current ->
+                    val offsetFrames = (current - layer.startFrame).coerceAtLeast(0)
+                    previewPlayer.seekTo(offsetFrames * 1_000L / project.frameRate)
+                }
+            } else {
+                while (isActive) {
+                    kotlinx.coroutines.delay(250)
+                    val offsetFrames = (currentFrame - layer.startFrame).coerceAtLeast(0)
+                    val expectedMs = offsetFrames * 1_000L / project.frameRate
+                    if (kotlin.math.abs(previewPlayer.currentPosition - expectedMs) > 180L) {
+                        previewPlayer.seekTo(expectedMs)
+                    }
+                }
+            }
+        }
+    }
     var showExportDialog by remember { mutableStateOf(false) }
     var pendingPreset by remember { mutableStateOf<ExportPreset?>(null) }
     var exportProgress by remember { mutableStateOf<ExportProgress?>(null) }
@@ -118,17 +161,39 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
     }
 
     fun registerMedia(uri: Uri, type: LayerType) {
-        runCatching {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
+        scope.launch {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val metadata = if (type == LayerType.IMAGE) null else withContext(Dispatchers.IO) {
+                    runCatching {
+                        val retriever = MediaMetadataRetriever()
+                        try {
+                            retriever.setDataSource(context, uri)
+                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                        } finally { retriever.release() }
+                    }.getOrNull()
+                }
+                val name = queryDisplayName(context.contentResolver, uri)
+                val mimeType = context.contentResolver.getType(uri) ?: when (type) {
+                    LayerType.IMAGE -> "image/*"
+                    LayerType.FOOTAGE -> "video/*"
+                    else -> "audio/*"
+                }
+                val layer = EditorLayer(
+                    name = name, type = type, endFrame = duration - 1,
+                    mediaUri = uri.toString(), mediaMimeType = mimeType, mediaDurationMs = metadata
+                )
+                val next = EditorProjectOperations.addLayer(project, layer)
+                commitProject(next)
+                selected = next.layers.lastIndex
+                playing = false
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mediaMessage = error.message?.take(200)
+                    ?: "Media tidak dapat disimpan. Pilih file dari penyimpanan yang mendukung izin akses permanen."
+            }
         }
-        val name = queryDisplayName(context.contentResolver, uri)
-        val media = ImportedMedia(uri = uri, name = name, type = type)
-        importedMedia.add(media)
-        selectedMedia = media
-        selected = project.layers.size + importedMedia.lastIndex
     }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -143,31 +208,38 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
 
     val previewBitmap by produceState<Bitmap?>(
         initialValue = null,
-        key1 = selectedMedia?.uri,
-        key2 = selectedMedia?.type
+        key1 = selectedMediaLayer?.mediaUri,
+        key2 = selectedMediaLayer?.type
     ) {
-        val media = selectedMedia
-        value = if (media == null || media.type == LayerType.AUDIO) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    when (media.type) {
-                        LayerType.IMAGE -> decodeSampledImage(context, media.uri)
-                        LayerType.FOOTAGE -> extractVideoThumbnail(context, media.uri)
-                        else -> null
-                    }
-                }.getOrNull()
+        val layer = selectedMediaLayer
+        value = if (layer?.mediaUri == null || layer.type == LayerType.AUDIO) null else {
+            try {
+                MediaThumbnailCache.load(context, Uri.parse(layer.mediaUri), layer.type == LayerType.FOOTAGE)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
             }
         }
     }
-
-    val layers = remember(project.layers, importedMedia.size) {
-        project.layers + importedMedia.map { media ->
-            EditorLayer(name = media.name, type = media.type, endFrame = duration - 1)
-        }
+    val waveform by produceState<List<Float>>(
+        initialValue = emptyList(),
+        key1 = selectedMediaLayer?.mediaUri,
+        key2 = selectedMediaLayer?.type
+    ) {
+        val layer = selectedMediaLayer
+        value = if (layer?.type == LayerType.AUDIO && layer.mediaUri != null) {
+            try {
+                AudioWaveformCache.load(context, Uri.parse(layer.mediaUri))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } else emptyList()
     }
-    val exportProject = remember(project, layers) { project.copy(layers = layers) }
+    val layers = project.layers
+    val exportProject = project
 
     val exportDestinationPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("video/mp4")
@@ -221,39 +293,63 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("PREVIEW", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(if (selectedMedia == null) "FIT · 100%" else selectedMedia!!.name, color = Muted, fontSize = 10.sp, maxLines = 1)
+                    Text(selectedMediaLayer?.name ?: "FIT · 100%", color = Muted, fontSize = 10.sp, maxLines = 1)
                 }
                 Box(
                     Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)
                         .clip(RoundedCornerShape(4.dp)).background(Color(0xFF08070C)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (previewBitmap != null) {
-                        Image(
-                            bitmap = previewBitmap!!.asImageBitmap(),
-                            contentDescription = selectedMedia?.name ?: "Media preview",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit
+                    when (selectedMediaLayer?.type) {
+                        LayerType.FOOTAGE -> AndroidView(
+                            factory = { viewContext ->
+                                PlayerView(viewContext).apply {
+                                    player = previewPlayer
+                                    useController = false
+                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                }
+                            },
+                            update = { it.player = previewPlayer },
+                            modifier = Modifier.fillMaxSize()
                         )
-                    } else {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                when (selectedMedia?.type) {
-                                    LayerType.AUDIO -> "AUDIO IMPORTED"
-                                    LayerType.FOOTAGE -> "VIDEO THUMBNAIL UNAVAILABLE"
-                                    else -> "FLOW"
-                                },
-                                color = PurpleLight,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 2.sp
-                            )
-                            Text(
-                                selectedMedia?.name ?: "MOTION",
-                                color = Txt,
-                                fontSize = 11.sp,
-                                maxLines = 2
-                            )
+                        LayerType.IMAGE -> {
+                            if (previewBitmap != null) {
+                                Image(
+                                    bitmap = previewBitmap!!.asImageBitmap(),
+                                    contentDescription = selectedMediaLayer.name,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Text("IMAGE SOURCE UNAVAILABLE", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        LayerType.AUDIO -> {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("AUDIO WAVEFORM", color = PurpleLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(12.dp))
+                                Canvas(Modifier.fillMaxWidth().height(116.dp)) {
+                                    if (waveform.isNotEmpty()) {
+                                        val step = size.width / waveform.size
+                                        val center = size.height / 2f
+                                        waveform.forEachIndexed { index, peak ->
+                                            val half = peak * (size.height * 0.46f)
+                                            drawLine(
+                                                color = PurpleLight,
+                                                start = Offset(index * step + step / 2f, center - half),
+                                                end = Offset(index * step + step / 2f, center + half),
+                                                strokeWidth = (step * 0.58f).coerceAtLeast(1f),
+                                                cap = StrokeCap.Round
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(selectedMediaLayer.name, color = Txt, fontSize = 11.sp, maxLines = 1)
+                            }
+                        }
+                        else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("FLOW", color = PurpleLight, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                            Text(selectedMediaLayer?.name ?: "MOTION", color = Txt, fontSize = 11.sp, maxLines = 2)
                         }
                     }
                     Text("FRAME $frame", Modifier.align(Alignment.BottomEnd).padding(8.dp), color = Muted, fontSize = 9.sp)
@@ -281,7 +377,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
             Column(Modifier.fillMaxWidth().background(Panel).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("TIMELINE", color = Txt, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("${importedMedia.size} MEDIA · ${project.frameRate} FPS", color = Muted, fontSize = 10.sp)
+                    Text("${project.layers.count { it.mediaUri != null }} MEDIA · ${project.frameRate} FPS", color = Muted, fontSize = 10.sp)
                 }
                 Spacer(Modifier.height(7.dp))
                 Slider(value = frame.toFloat(), onValueChange = { frame = it.toInt().coerceIn(0, duration - 1) }, valueRange = 0f..(duration - 1).coerceAtLeast(1).toFloat(), modifier = Modifier.fillMaxWidth())
@@ -297,7 +393,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                             .background(if (selected == index) Raised else Color.Transparent)
                             .clickable {
                                 selected = index
-                                selectedMedia = importedMedia.getOrNull(index - project.layers.size)
+                                playing = false
                             }.padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -341,7 +437,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                             MiniControl("DEL") {
                                 commitProject(EditorProjectOperations.deleteLayer(project, layer.id))
                                 selected = (selected - 1).coerceAtLeast(0)
-                                selectedMedia = null
+                                playing = false
                             }
                         }
                     }
@@ -384,6 +480,16 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                 }
             }
         }
+    }
+
+    mediaMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { mediaMessage = null },
+            title = { Text("Import media", color = Txt) },
+            text = { Text(message, color = Muted) },
+            confirmButton = { TextButton(onClick = { mediaMessage = null }) { Text("OK", color = PurpleLight) } },
+            containerColor = Panel
+        )
     }
 
     if (showExportDialog) {

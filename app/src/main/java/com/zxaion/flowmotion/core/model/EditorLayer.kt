@@ -36,12 +36,18 @@ data class EditorLayer(
     val transform3D: Transform3D = Transform3D(),
     val parentLayerId: String? = null,
     val isVisible: Boolean = true,
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    val mediaUri: String? = null,
+    val mediaMimeType: String? = null,
+    val mediaDurationMs: Long? = null
 ) {
     init {
         require(startFrame >= 0)
         require(endFrame >= startFrame)
         require(transform.opacity in 0f..1f)
         require(parentLayerId != id) { "A layer cannot parent itself." }
+        require(mediaUri == null || mediaUri.length <= 4_096)
+        require(mediaMimeType == null || mediaMimeType.length <= 128)
+        require(mediaDurationMs == null || mediaDurationMs >= 0L)
     }
 }

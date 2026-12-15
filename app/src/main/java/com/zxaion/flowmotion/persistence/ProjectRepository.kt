@@ -6,6 +6,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.zxaion.flowmotion.core.model.EditorProject
+import com.zxaion.flowmotion.core.model.LayerType
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStreamWriter
@@ -185,6 +186,18 @@ class JsonProjectRepository(
                     layer.transform3D.rotationX, layer.transform3D.rotationY, layer.transform3D.rotationZ
                 ).all(Float::isFinite)
             ) { "Layer 3D transform contains a non-finite value." }
+            require(layer.mediaUri == null || layer.mediaUri.startsWith("content://")) {
+                "Media source must use a persisted content URI."
+            }
+            require(layer.mediaMimeType == null || layer.mediaMimeType.length <= 128) {
+                "Media MIME type is invalid."
+            }
+            require(layer.mediaDurationMs == null || layer.mediaDurationMs in 0L..604_800_000L) {
+                "Media duration is outside the supported range."
+            }
+            require(layer.mediaUri == null || layer.type in setOf(LayerType.IMAGE, LayerType.FOOTAGE, LayerType.AUDIO)) {
+                "Only media layers may contain a media source."
+            }
             layer.id
         }
         require(ids.size == ids.toSet().size) { "Layer identifiers must be unique within a project." }
