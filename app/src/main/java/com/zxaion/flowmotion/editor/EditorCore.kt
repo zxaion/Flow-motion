@@ -84,6 +84,7 @@ object EditorProjectOperations {
     fun addLayer(project: EditorProject, layer: EditorLayer): EditorProject {
         require(project.layers.none { it.id == layer.id }) { "Layer ID already exists." }
         require(project.layers.size < 2_000) { "Layer limit reached." }
+        require(layer.endFrame < project.durationFrames) { "Layer end frame exceeds project duration." }
         return project.copy(layers = project.layers + layer)
     }
 

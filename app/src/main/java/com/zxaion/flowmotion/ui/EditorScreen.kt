@@ -27,6 +27,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,9 +98,21 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
     var exportJob by remember { mutableStateOf<Job?>(null) }
     val duration = project.durationFrames
     LaunchedEffect(playing, project.frameRate, duration) {
+        var lastFrameTimeNanos = 0L
         while (playing) {
-            delay((1_000L / project.frameRate).coerceAtLeast(1L))
-            if (frame >= duration - 1) { frame = duration - 1; playing = false } else frame += 1
+            val now = withFrameNanos { it }
+            if (lastFrameTimeNanos == 0L) {
+                lastFrameTimeNanos = now
+            } else {
+                val elapsed = (now - lastFrameTimeNanos).coerceAtLeast(0L)
+                val nextFrame = TimelineMath.advanceFrame(frame, elapsed, project.frameRate, duration)
+                val advancedFrames = nextFrame - frame
+                if (advancedFrames > 0) {
+                    frame = nextFrame
+                    lastFrameTimeNanos += advancedFrames.toLong() * 1_000_000_000L / project.frameRate
+                }
+                if (frame >= duration - 1) playing = false
+            }
         }
     }
 
@@ -264,7 +277,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                 Text("${frame + 1} / $duration", color = Muted, fontSize = 10.sp)
             }
 
-            Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 9.dp)) {
+            Column(Modifier.fillMaxWidth().background(Panel).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("TIMELINE", color = Txt, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("${importedMedia.size} MEDIA · ${project.frameRate} FPS", color = Muted, fontSize = 10.sp)
@@ -342,7 +355,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                     MiniControl("−10") { frame = (frame - 10).coerceAtLeast(0) }
                     MiniControl("+10") { frame = TimelineMath.clampFrame(frame + 10, duration) }
                     MiniControl("START") { frame = 0 }
-                    MiniControl("END") { frame = duration }
+                    MiniControl("END") { frame = duration - 1 }
                 }
             }
 
