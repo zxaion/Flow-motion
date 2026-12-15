@@ -97,6 +97,7 @@ class ProjectFrameRenderer(
                         paint.textSize = (36f * scaleX).coerceAtLeast(12f)
                         canvas.drawText(layer.name, rect.left * scaleX + 18f * scaleX, rect.centerY() * scaleY, paint)
                     }
+                    }
                 } finally {
                     canvas.restoreToCount(save)
                     paint.alpha = 255
