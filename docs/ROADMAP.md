@@ -24,11 +24,16 @@
 - [ ] Audio waveform generation and playback synchronization
 
 ## Phase 4 — Motion systems
-- Manual point tracking and track smoothing
-- AI-assisted tracking behind an optional inference interface
-- Custom anchors with editable X/Y/Z coordinates
-- Parent/child layer constraints and null objects
-- Easing graph and spline interpolation
+- [x] Track point and confidence data contracts
+- [x] Track smoothing utility
+- [x] Optional AI tracking provider interface (inference implementation not included)
+- [x] Editable 3D anchor data model (editor controls not yet wired)
+- [x] 3D layer transform and parent reference fields
+- [x] Cubic spline scalar interpolation
+- [ ] Manual point placement and tracking UI
+- [ ] Parent/child constraint graph evaluation and null-object workflow
+- [ ] Easing graph UI and visual spline handles
+- [ ] AI tracking provider implementation and runtime integration
 
 ## Phase 5 — Export
 - Render graph and frame scheduler
