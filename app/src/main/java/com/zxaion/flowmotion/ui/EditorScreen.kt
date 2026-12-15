@@ -1,5 +1,15 @@
 package com.zxaion.flowmotion.ui
 
+import android.content.Intent
+import android.database.Cursor
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,11 +27,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zxaion.flowmotion.core.model.EditorLayer
 import com.zxaion.flowmotion.core.model.LayerType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Bg = Color(0xFF100B19)
 private val Panel = Color(0xFF1B1328)
@@ -32,18 +47,76 @@ private val Txt = Color(0xFFF2EAFB)
 private val Muted = Color(0xFFAA9BBE)
 private val TrackColors = listOf(Color(0xFF7650B8), Color(0xFF4D3975), Color(0xFF57416F))
 
+private data class ImportedMedia(
+    val uri: Uri,
+    val name: String,
+    val type: LayerType
+)
+
 @Composable
 fun EditorScreen() {
+    val context = LocalContext.current
     var frame by remember { mutableIntStateOf(0) }
     var selected by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
+    val importedMedia = remember { mutableStateListOf<ImportedMedia>() }
+    var selectedMedia by remember { mutableStateOf<ImportedMedia?>(null) }
     val duration = 300
-    val layers = remember {
-        listOf(
-            EditorLayer(name = "Text Layer", type = LayerType.TEXT, endFrame = 180),
-            EditorLayer(name = "Shape Layer", type = LayerType.SHAPE, endFrame = 240),
-            EditorLayer(name = "Background", type = LayerType.IMAGE, endFrame = 300)
-        )
+
+    fun registerMedia(uri: Uri, type: LayerType) {
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        val name = queryDisplayName(context.contentResolver, uri)
+        val media = ImportedMedia(uri = uri, name = name, type = type)
+        importedMedia.add(media)
+        selectedMedia = media
+        selected = 3 + importedMedia.lastIndex
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { registerMedia(it, LayerType.IMAGE) }
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { registerMedia(it, LayerType.FOOTAGE) }
+    }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { registerMedia(it, LayerType.AUDIO) }
+    }
+
+    val previewBitmap by produceState<Bitmap?>(
+        initialValue = null,
+        key1 = selectedMedia?.uri,
+        key2 = selectedMedia?.type
+    ) {
+        val media = selectedMedia
+        value = if (media == null || media.type == LayerType.AUDIO) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    when (media.type) {
+                        LayerType.IMAGE -> decodeSampledImage(context, media.uri)
+                        LayerType.FOOTAGE -> extractVideoThumbnail(context, media.uri)
+                        else -> null
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+
+    val layers = remember(importedMedia.size) {
+        buildList {
+            add(EditorLayer(name = "Text Layer", type = LayerType.TEXT, endFrame = 180))
+            add(EditorLayer(name = "Shape Layer", type = LayerType.SHAPE, endFrame = 240))
+            add(EditorLayer(name = "Background", type = LayerType.IMAGE, endFrame = duration))
+            importedMedia.forEach { media ->
+                add(EditorLayer(name = media.name, type = media.type, endFrame = duration))
+            }
+        }
     }
 
     Surface(Modifier.fillMaxSize(), color = Bg, contentColor = Txt) {
@@ -72,19 +145,42 @@ fun EditorScreen() {
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("PREVIEW", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("FIT · 100%", color = Muted, fontSize = 10.sp)
+                    Text(if (selectedMedia == null) "FIT · 100%" else selectedMedia!!.name, color = Muted, fontSize = 10.sp, maxLines = 1)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(Color(0xFF08070C)),
-                        contentAlignment = Alignment.Center
-                    ) {
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)
+                        .clip(RoundedCornerShape(4.dp)).background(Color(0xFF08070C)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (previewBitmap != null) {
+                        Image(
+                            bitmap = previewBitmap!!.asImageBitmap(),
+                            contentDescription = selectedMedia?.name ?: "Media preview",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+                    } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("FLOW", color = PurpleLight, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-                            Text("MOTION", color = Txt, fontSize = 12.sp, letterSpacing = 5.sp)
+                            Text(
+                                when (selectedMedia?.type) {
+                                    LayerType.AUDIO -> "AUDIO IMPORTED"
+                                    LayerType.FOOTAGE -> "VIDEO THUMBNAIL UNAVAILABLE"
+                                    else -> "FLOW"
+                                },
+                                color = PurpleLight,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 2.sp
+                            )
+                            Text(
+                                selectedMedia?.name ?: "MOTION",
+                                color = Txt,
+                                fontSize = 11.sp,
+                                maxLines = 2
+                            )
                         }
-                        Text("FRAME $frame", Modifier.align(Alignment.BottomEnd).padding(8.dp), color = Muted, fontSize = 9.sp)
                     }
+                    Text("FRAME $frame", Modifier.align(Alignment.BottomEnd).padding(8.dp), color = Muted, fontSize = 9.sp)
                 }
             }
 
@@ -109,7 +205,7 @@ fun EditorScreen() {
             Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("TIMELINE", color = Txt, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("30 FPS", color = Muted, fontSize = 10.sp)
+                    Text("${importedMedia.size} MEDIA · 30 FPS", color = Muted, fontSize = 10.sp)
                 }
                 Spacer(Modifier.height(7.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -122,7 +218,10 @@ fun EditorScreen() {
                         Modifier.fillMaxWidth().padding(vertical = 3.dp)
                             .clip(RoundedCornerShape(5.dp))
                             .background(if (selected == index) Raised else Color.Transparent)
-                            .clickable { selected = index }.padding(6.dp),
+                            .clickable {
+                                selected = index
+                                selectedMedia = importedMedia.getOrNull(index - 3)
+                            }.padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -162,9 +261,18 @@ fun EditorScreen() {
                 Modifier.fillMaxWidth().background(Panel).horizontalScroll(rememberScrollState()).padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("MEDIA", "SHAPE", "TEXT", "AUDIO", "EFFECTS", "TRACKING").forEach { tool ->
+                ImportTool("IMAGE", PurpleLight) { imagePicker.launch(arrayOf("image/*")) }
+                ImportTool("VIDEO", Txt) { videoPicker.launch(arrayOf("video/*")) }
+                ImportTool("AUDIO", Txt) { audioPicker.launch(arrayOf("audio/*")) }
+                listOf("SHAPE", "TEXT", "EFFECTS", "TRACKING").forEach { tool ->
                     Surface(color = Raised, shape = RoundedCornerShape(7.dp)) {
-                        Text(tool, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = if (tool == "TRACKING") PurpleLight else Txt, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            tool,
+                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            color = if (tool == "TRACKING") PurpleLight else Txt,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -173,11 +281,61 @@ fun EditorScreen() {
 }
 
 @Composable
-private fun MiniControl(label: String, onClick: () -> Unit) {
+private fun ImportTool(label: String, color: Color, onClick: () -> Unit) {
     Surface(
-        Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick),
+        Modifier.clip(RoundedCornerShape(7.dp)).clickable(onClick = onClick),
         color = Raised
     ) {
+        Text(label, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun MiniControl(label: String, onClick: () -> Unit) {
+    Surface(Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick), color = Raised) {
         Text(label, Modifier.padding(horizontal = 9.dp, vertical = 7.dp), color = Txt, fontSize = 10.sp)
+    }
+}
+
+private fun queryDisplayName(resolver: android.content.ContentResolver, uri: Uri): String {
+    var cursor: Cursor? = null
+    return try {
+        cursor = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        if (cursor != null && cursor.moveToFirst()) {
+            cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+        } else {
+            uri.lastPathSegment ?: "Imported media"
+        }
+    } catch (_: Exception) {
+        "Imported media"
+    } finally {
+        cursor?.close()
+    }
+}
+
+private fun decodeSampledImage(context: android.content.Context, uri: Uri): Bitmap? {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+    var sampleSize = 1
+    while (bounds.outWidth / sampleSize > 1280 || bounds.outHeight / sampleSize > 1280) {
+        sampleSize *= 2
+    }
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+}
+
+private fun extractVideoThumbnail(context: android.content.Context, uri: Uri): Bitmap? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, uri)
+        retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    } finally {
+        retriever.release()
     }
 }
