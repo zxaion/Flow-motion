@@ -49,6 +49,14 @@
 - [ ] Full effects, masks, parent graph, and animated keyframe render graph
 - [ ] Device-level encoder compatibility tests and memory/performance profiling
 
+## Phase 6 — Export UI integration
+- [x] Connect editor EXPORT action to 720p/1080p preset selection
+- [x] Select MP4 destination through Android Storage Access Framework
+- [x] Run export asynchronously and display frame progress
+- [x] Allow cancellation and surface success/failure status
+- [ ] Delete or safely clean up incomplete destination files after cancellation/failure
+- [ ] Add end-to-end export tests on physical Android devices
+
 ## Foundation acceptance criteria
 - App module and package structure are defined.
 - Timeline time uses integer frame indices; seconds derive from frame rate.
