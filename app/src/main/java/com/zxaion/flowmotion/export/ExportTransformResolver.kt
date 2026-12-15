@@ -20,13 +20,13 @@ object ExportTransformResolver {
         val position = MotionMath.resolveWorldPosition(project.layers, layer.id, frame)
             ?: error("Invalid parent graph for layer '${layer.name}'.")
         return EvaluatedLayerTransform(
-            x = position.x,
-            y = position.y,
+            x = position.x + layer.transform3D.x,
+            y = position.y + layer.transform3D.y,
             scaleX = MotionMath.evaluate(layer.motion.scaleX, frame, layer.transform.scaleX),
             scaleY = MotionMath.evaluate(layer.motion.scaleY, frame, layer.transform.scaleY),
             rotationDegrees = MotionMath.evaluate(
                 layer.motion.rotationDegrees, frame, layer.transform.rotationDegrees
-            ),
+            ) + layer.transform3D.rotationZ,
             opacity = MotionMath.evaluate(layer.motion.opacity, frame, layer.transform.opacity).coerceIn(0f, 1f)
         )
     }
