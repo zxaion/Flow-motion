@@ -50,3 +50,14 @@ class AndroidEditorSessionStore(context: Context) : EditorSessionStore {
         const val KEY_ACTIVE_PROJECT_ID = "active_project_id"
     }
 }
+
+/** Drops stale editor routes and project IDs when the referenced document cannot be restored. */
+internal fun resolveEditorSession(session: EditorSession, projectExists: Boolean): EditorSession {
+    return if (session.screen == AppScreen.EDITOR && projectExists && !session.activeProjectId.isNullOrBlank()) {
+        session
+    } else if (session.screen == AppScreen.EDITOR) {
+        EditorSession(AppScreen.HOME, null)
+    } else {
+        session.copy(activeProjectId = null)
+    }
+}
