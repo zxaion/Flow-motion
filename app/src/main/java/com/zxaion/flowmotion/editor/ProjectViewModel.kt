@@ -30,17 +30,59 @@ data class ProjectUiState(
 )
 
 class ProjectViewModel(
-    private val repository: ProjectRepository
+    private val repository: ProjectRepository,
+    private val sessionStore: EditorSessionStore = NoOpEditorSessionStore
 ) : ViewModel() {
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow(ProjectUiState())
     val state: StateFlow<ProjectUiState> = mutableState.asStateFlow()
 
     init {
-        refreshProjects()
+        restoreSession()
+    }
+
+    private fun restoreSession() {
+        viewModelScope.launch {
+            mutex.withLock {
+                mutableState.value = mutableState.value.copy(isLoading = true)
+                try {
+                    val session = sessionStore.load()
+                    val projects = withContext(Dispatchers.IO) { repository.listProjects() }
+                    val restoredProject = session.activeProjectId?.let { projectId ->
+                        withContext(Dispatchers.IO) { repository.getProject(projectId) }?.project
+                    }
+                    val restoredScreen = when {
+                        restoredProject != null -> AppScreen.EDITOR
+                        session.screen == AppScreen.EDITOR -> AppScreen.HOME
+                        else -> session.screen
+                    }
+                    if (restoredProject == null && session.activeProjectId != null) {
+                        sessionStore.save(restoredScreen, null)
+                    } else {
+                        sessionStore.save(restoredScreen, restoredProject?.id)
+                    }
+                    mutableState.value = ProjectUiState(
+                        screen = restoredScreen,
+                        projects = projects.documents,
+                        activeProject = restoredProject,
+                        isLoading = false,
+                        unreadableProjectCount = projects.unreadableCount
+                    )
+                } catch (error: Exception) {
+                    mutableState.value = mutableState.value.copy(
+                        screen = AppScreen.HOME,
+                        activeProject = null,
+                        isLoading = false,
+                        errorMessage = error.message ?: "Unable to restore the previous session."
+                    )
+                }
+            }
+        }
     }
 
     fun navigate(screen: AppScreen) {
+        val activeProjectId = mutableState.value.activeProject?.id
+        sessionStore.save(screen, if (screen == AppScreen.EDITOR) activeProjectId else null)
         mutableState.value = mutableState.value.copy(screen = screen, errorMessage = null)
     }
 
@@ -76,6 +118,7 @@ class ProjectViewModel(
                 try {
                     val saved = withContext(Dispatchers.IO) { repository.saveProject(project) }
                     refreshListLocked()
+                    sessionStore.save(AppScreen.EDITOR, saved.project.id)
                     mutableState.value = mutableState.value.copy(
                         screen = AppScreen.EDITOR,
                         activeProject = saved.project,
@@ -96,6 +139,7 @@ class ProjectViewModel(
                 try {
                     val document = withContext(Dispatchers.IO) { repository.getProject(projectId) }
                         ?: throw IllegalStateException("Project no longer exists.")
+                    sessionStore.save(AppScreen.EDITOR, document.project.id)
                     mutableState.value = mutableState.value.copy(
                         screen = AppScreen.EDITOR,
                         activeProject = document.project,
@@ -137,6 +181,7 @@ class ProjectViewModel(
                     val active = mutableState.value.activeProject
                     if (active != null) withContext(Dispatchers.IO) { repository.saveProject(active) }
                     refreshListLocked()
+                    sessionStore.save(AppScreen.HOME, null)
                     mutableState.value = mutableState.value.copy(
                         screen = AppScreen.HOME,
                         activeProject = null,
@@ -227,7 +272,10 @@ class ProjectViewModel(
             if (!modelClass.isAssignableFrom(ProjectViewModel::class.java)) {
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }
-            return ProjectViewModel(AndroidProjectRepository(appContext)) as T
+            return ProjectViewModel(
+                repository = AndroidProjectRepository(appContext),
+                sessionStore = AndroidEditorSessionStore(appContext)
+            ) as T
         }
     }
 }
