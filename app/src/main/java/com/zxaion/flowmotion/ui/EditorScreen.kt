@@ -737,7 +737,7 @@ private fun MediaLibrary(
     assets: List<MediaAsset>,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    onAddToTimeline: (EditorLayer) -> Unit
+    onAddToTimeline: (MediaAsset) -> Unit
 ) {
     Column(
         Modifier.fillMaxWidth().padding(top = 8.dp)
@@ -768,7 +768,7 @@ private fun MediaLibrary(
 }
 
 @Composable
-private fun MediaLibraryItem(asset: EditorLayer, onAdd: () -> Unit) {
+private fun MediaLibraryItem(asset: MediaAsset, onAdd: () -> Unit) {
     val context = LocalContext.current
     val thumbnail by produceState<Bitmap?>(
         initialValue = null,
