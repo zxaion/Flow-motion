@@ -10,7 +10,7 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.LruCache
-import com.zxaion.flowmotion.core.model.EditorLayer
+import com.zxaion.flowmotion.core.model.MediaAsset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -97,8 +97,8 @@ object MediaThumbnailCache {
 
 /** Project-scoped media index; one library entry is kept per persisted source URI. */
 object MediaLibraryIndex {
-    fun uniqueAssets(layers: List<EditorLayer>): List<EditorLayer> =
-        layers.filter { !it.mediaUri.isNullOrBlank() }.distinctBy { it.mediaUri }
+    fun uniqueAssets(assets: List<MediaAsset>): List<MediaAsset> =
+        assets.filter { it.uri.isNotBlank() }.distinctBy { it.uri }
 }
 
 object WaveformMath {
