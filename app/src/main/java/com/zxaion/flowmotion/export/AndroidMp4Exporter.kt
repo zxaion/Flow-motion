@@ -124,6 +124,8 @@ class AndroidMp4Exporter(private val context: Context) {
             runCatching { muxer?.release() }
             runCatching { descriptor.close() }
             throw error
+        } finally {
+            renderer.close()
         }
     }
 
