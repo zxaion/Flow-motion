@@ -49,7 +49,7 @@ Flow Motion is an independent Android motion-graphics editor. The user-provided 
 - Use bounded caches and deterministic cleanup for decoded frames.
 
 ## Current implementation
-Application home/project browser, project setup, project lifecycle management, versioned JSON persistence, process-recreation session recovery, project/layer models, scalar keyframe interpolation, media import/preview, tracking authoring, and the export foundation are implemented. Multi-layer live composition preview, mixed audio buses, AI tracking inference, and the remaining production-rendering capabilities are still incomplete.
+Application home/project browser, project setup, project lifecycle management, versioned JSON persistence, process-recreation session recovery, project/layer models, scalar keyframe interpolation, media import, editor workspace, tracking authoring, and the export foundation are implemented. The editor workspace composites visible still-image, text, and shape layers in project order and previews one selected video source. Multi-video live composition, mixed audio buses, AI tracking inference, and the remaining production-rendering capabilities are still incomplete.
 
 
 ## Media source and preview pipeline
@@ -57,9 +57,11 @@ Application home/project browser, project setup, project lifecycle management, v
 - Imported media is stored as a project layer source reference: persisted SAF content URI, MIME type, and optional source duration.
 - URI read grants are persisted at import so project reopen can access the original provider-backed asset. If Android or the provider revokes a grant, the source must be re-imported.
 - Image/video thumbnails are decoded off the UI thread and retained in a bounded 24 MiB LRU bitmap cache.
-- Media3 ExoPlayer provides selected video/audio preview. Timeline frame position is the synchronization reference; playback drift is corrected periodically.
+- Media3 ExoPlayer provides selected video/audio preview. Timeline frame position is the synchronization reference; playback drift is corrected periodically and media playback respects layer in/out frames.
+- Still-image layers are decoded off the UI thread through the bounded thumbnail cache and composited with text/shape layers in the editor canvas using visibility, frame range, transform, and opacity.
 - Audio waveform extraction decodes PCM incrementally and retains only a bounded peak envelope, not the decoded audio stream.
-- This phase previews one selected media source. Multi-layer compositing, transitions, effects, and mixed audio buses remain separate renderer work and are not represented as complete.
+- The workspace timeline displays actual per-layer in/out placement, a dynamic time ruler, and the current playhead. Layer selection is keyed by stable IDs; duplicate/reorder/delete edits participate in bounded undo/redo.
+- Multiple simultaneous video decoders, transitions, effects, and mixed audio buses remain separate renderer work and are not represented as complete.
 
 ## Motion authoring and hierarchy
 
