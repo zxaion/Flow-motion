@@ -44,6 +44,25 @@ class JsonProjectRepositoryTest {
         assertEquals(1_000L, saved.updatedAtEpochMs)
     }
 
+
+    @Test
+    fun persistsMotionKeyframesAndManualTrackingPoints() {
+        val layer = EditorLayer(
+            name = "Tracked shape",
+            type = LayerType.SHAPE,
+            motion = com.zxaion.flowmotion.core.model.LayerMotion(
+                x = com.zxaion.flowmotion.core.model.AnimatedFloat(
+                    listOf(com.zxaion.flowmotion.core.model.FloatKeyframe(12, 120f))
+                ),
+                trackingPoints = listOf(com.zxaion.flowmotion.core.model.TrackPoint(12, 0.25f, 0.75f))
+            )
+        )
+        val project = EditorProject(layers = listOf(layer))
+        repository.saveProject(project)
+        val loaded = repository.getProject(project.id)!!.project.layers.single()
+        assertEquals(layer.motion, loaded.motion)
+    }
+
     @Test
     fun updatesTimestampAndKeepsOriginalCreationTime() {
         val project = EditorProject(name = "Before")
