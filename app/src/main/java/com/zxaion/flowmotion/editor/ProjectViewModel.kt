@@ -48,8 +48,12 @@ class ProjectViewModel(
                 try {
                     val session = sessionStore.load()
                     val projects = withContext(Dispatchers.IO) { repository.listProjects() }
-                    val restoredProject = session.activeProjectId?.let { projectId ->
-                        withContext(Dispatchers.IO) { repository.getProject(projectId) }?.project
+                    val restoredProject = if (session.screen == AppScreen.EDITOR) {
+                        session.activeProjectId?.let { projectId ->
+                            withContext(Dispatchers.IO) { repository.getProject(projectId) }?.project
+                        }
+                    } else {
+                        null
                     }
                     val resolvedSession = resolveEditorSession(
                         session = session,
