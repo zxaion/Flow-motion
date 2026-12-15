@@ -1,0 +1,65 @@
+# Implementation Roadmap
+
+## Phase 1 — Foundation
+- [x] Native Android + Kotlin + Compose skeleton
+- [x] Project, layer, transform, and keyframe contracts
+- [x] Frame-based scalar interpolation
+- [x] Initial editor shell with preview placeholder and layer timeline
+- [ ] Add Gradle wrapper and CI build verification
+- [ ] Add unit tests for interpolation and model invariants
+
+## Phase 2 — Editor core
+- Project create/open/save with versioned JSON format
+- Layer selection, reorder, visibility, lock, trim, and delete
+- Playhead scrubbing and frame/time conversion
+- Undo/redo command stack
+- Transform inspector and keyframe authoring
+
+## Phase 3 — Media and preview
+- [x] Import image, video, and audio through Storage Access Framework
+- [x] Generate a sampled image preview and video thumbnail on demand
+- [x] Show imported media as timeline layers
+- [ ] Bounded multi-item thumbnail cache
+- [ ] Real-time video composition preview and playback synchronization
+- [ ] Audio waveform generation and playback synchronization
+
+## Phase 4 — Motion systems
+- [x] Track point and confidence data contracts
+- [x] Track smoothing utility
+- [x] Optional AI tracking provider interface (inference implementation not included)
+- [x] Editable 3D anchor data model (editor controls not yet wired)
+- [x] 3D layer transform and parent reference fields
+- [x] Cubic spline scalar interpolation
+- [ ] Manual point placement and tracking UI
+- [ ] Parent/child constraint graph evaluation and null-object workflow
+- [ ] Easing graph UI and visual spline handles
+- [ ] AI tracking provider implementation and runtime integration
+
+## Phase 5 — Export
+- [x] Frame scheduler with deterministic microsecond presentation timestamps
+- [x] Canvas-based fallback project frame renderer
+- [x] Android MediaCodec AVC surface encoder with EGL/OpenGL frame submission
+- [x] MP4 muxing and export progress callbacks
+- [x] Coroutine cancellation checks and encoder resource cleanup
+- [x] Output validation for dimensions, duration, and first-frame decode
+- [x] 720p and 1080p portrait export presets
+- [ ] Connect export flow to editor UI and Storage Access Framework destination picker
+- [ ] Composite imported image/video assets into export frames
+- [ ] Audio track rendering and muxing
+- [ ] Full effects, masks, parent graph, and animated keyframe render graph
+- [ ] Device-level encoder compatibility tests and memory/performance profiling
+
+## Phase 6 — Export UI integration
+- [x] Connect editor EXPORT action to 720p/1080p preset selection
+- [x] Select MP4 destination through Android Storage Access Framework
+- [x] Run export asynchronously and display frame progress
+- [x] Allow cancellation and surface success/failure status
+- [ ] Delete or safely clean up incomplete destination files after cancellation/failure
+- [ ] Add end-to-end export tests on physical Android devices
+
+## Foundation acceptance criteria
+- App module and package structure are defined.
+- Timeline time uses integer frame indices; seconds derive from frame rate.
+- Keyframe interpolation is deterministic at boundaries and between keys.
+- UI state does not own decoding or rendering work.
+- No claim of production-ready rendering or tracking until implemented and tested.
