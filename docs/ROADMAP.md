@@ -36,10 +36,18 @@
 - [ ] AI tracking provider implementation and runtime integration
 
 ## Phase 5 — Export
-- Render graph and frame scheduler
-- Hardware-accelerated video encoding
-- Export presets, progress, cancellation, and error recovery
-- Automated output validation
+- [x] Frame scheduler with deterministic microsecond presentation timestamps
+- [x] Canvas-based fallback project frame renderer
+- [x] Android MediaCodec AVC surface encoder with EGL/OpenGL frame submission
+- [x] MP4 muxing and export progress callbacks
+- [x] Coroutine cancellation checks and encoder resource cleanup
+- [x] Output validation for dimensions, duration, and first-frame decode
+- [x] 720p and 1080p portrait export presets
+- [ ] Connect export flow to editor UI and Storage Access Framework destination picker
+- [ ] Composite imported image/video assets into export frames
+- [ ] Audio track rendering and muxing
+- [ ] Full effects, masks, parent graph, and animated keyframe render graph
+- [ ] Device-level encoder compatibility tests and memory/performance profiling
 
 ## Foundation acceptance criteria
 - App module and package structure are defined.
