@@ -153,6 +153,7 @@ class JsonProjectRepository(
                     motion.add(channel, track)
                 }
                 motion.add("trackingPoints", JsonArray())
+                motion.add("anchor3D", com.google.gson.JsonNull.INSTANCE)
                 layerJson.add("motion", motion)
             }
         }
@@ -221,6 +222,10 @@ class JsonProjectRepository(
                 require(track.keyframes.all { it.frame < project.durationFrames }) {
                     "Keyframe exceeds project duration."
                 }
+            }
+            layer.motion.anchor3D?.let { anchor ->
+                require(anchor.id.isNotBlank() && anchor.name.isNotBlank()) { "3D anchor identity is invalid." }
+                require(listOf(anchor.x, anchor.y, anchor.z).all(Float::isFinite)) { "3D anchor coordinates are invalid." }
             }
             require(layer.motion.trackingPoints.size <= 10_000) { "Layer contains too many tracking points." }
             require(layer.motion.trackingPoints.all {
