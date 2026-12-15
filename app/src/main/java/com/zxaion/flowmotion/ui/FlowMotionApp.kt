@@ -48,7 +48,7 @@ fun FlowMotionApp() {
             if (project == null) {
                 CircularProgressIndicator()
             } else {
-                EditorScreen(project = project, onBack = viewModel::closeEditor)
+                EditorScreen(project = project, onBack = viewModel::closeEditor, onProjectChange = viewModel::updateActiveProject)
             }
         }
     }

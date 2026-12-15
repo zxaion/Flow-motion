@@ -14,11 +14,13 @@
 - [ ] Persist imported-media URI grants and editor-session changes
 
 ## Phase 2 — Editor core
-- Project create/open/save with versioned JSON format
-- Layer selection, reorder, visibility, lock, trim, and delete
-- Playhead scrubbing and frame/time conversion
-- Undo/redo command stack
-- Transform inspector and keyframe authoring
+- [x] Frame-based timeline conversion and bounded playback clock
+- [x] Layer selection, reorder, visibility, lock, trim, and delete operations
+- [x] Bounded project snapshot undo/redo history
+- [x] Transform inspector controls for X/Y, scale, rotation, and opacity
+- [x] Timeline playhead scrubbing and frame stepping
+- [ ] Keyframe authoring and animated transform evaluation
+- [ ] Gesture-based drag/reorder and trim handles
 
 ## Phase 3 — Media and preview
 - [x] Import image, video, and audio through Storage Access Framework
