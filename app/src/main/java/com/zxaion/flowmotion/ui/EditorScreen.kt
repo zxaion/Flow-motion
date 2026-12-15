@@ -68,6 +68,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.collect
 import com.zxaion.flowmotion.media.MediaThumbnailCache
 import com.zxaion.flowmotion.media.AudioWaveformExtractor
+import com.zxaion.flowmotion.media.AudioWaveformCache
 
 private val Bg = Color(0xFF100B19)
 private val Panel = Color(0xFF1B1328)
