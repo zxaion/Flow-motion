@@ -29,7 +29,7 @@ class AndroidMp4Exporter(private val context: Context) {
         settings: ExportSettings,
         onProgress: (ExportProgress) -> Unit = {}
     ): ExportReport = withContext(Dispatchers.IO) {
-        val renderer = ProjectFrameRenderer(project, settings)
+        val renderer = ProjectFrameRenderer(context, project, settings)
         val frameCount = FrameScheduler.frameCount(settings.durationFrames)
         val descriptor = requireNotNull(context.contentResolver.openFileDescriptor(outputUri, "w")) {
             "Cannot open the selected output destination."
