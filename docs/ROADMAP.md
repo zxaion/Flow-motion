@@ -15,12 +15,24 @@
 
 ## Phase 2 — Editor core
 - [x] Frame-based timeline conversion and bounded playback clock
-- [x] Layer selection, reorder, visibility, lock, trim, and delete operations
-- [x] Bounded project snapshot undo/redo history
+- [x] Stable-ID layer selection, reorder, visibility, lock, trim, duplicate, and delete operations
+- [x] Bounded project snapshot undo/redo history, including duplicate operations
+- [x] Composite preview canvas for visible image, text, and shape layers; selected video source preview
+- [x] Timeline clip blocks positioned from each layer's actual in/out frames, dynamic time ruler, and visible playhead
+- [x] Playback reads the latest frame state, pauses at project end, and respects selected media layer in/out points
 - [x] Transform inspector controls for X/Y, scale, rotation, and opacity
 - [x] Timeline playhead scrubbing and frame stepping
 - [x] Keyframe authoring and deterministic animated transform evaluation
-- [ ] Gesture-based drag/reorder and trim handles
+- [ ] Direct touch drag/reorder and edge-trim gestures (button-based reorder and trim controls are available)
+
+## Phase 2 acceptance criteria — Editor workspace
+- [x] Preview canvas renders visible still-image, text, and shape layers in project order; video preview is available for the selected video layer.
+- [x] Timeline exposes project duration, per-layer clip in/out placement, current playhead, and seek control.
+- [x] Frame navigation supports single-frame, ten-frame, start, and end stepping.
+- [x] Layer selection remains attached to stable layer IDs after reorder, delete, undo, and redo.
+- [x] Layer reorder, duplicate, and delete are available from the workspace.
+- [x] Playback advances from the latest frame state and respects project and media-layer bounds.
+- [x] Undo/redo covers layer duplication and existing project edits.
 
 ## Phase 3 — Media and preview
 - [x] Import image, video, and audio through Storage Access Framework

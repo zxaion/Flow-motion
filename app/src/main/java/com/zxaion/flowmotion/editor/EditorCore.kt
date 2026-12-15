@@ -4,6 +4,7 @@ import com.zxaion.flowmotion.core.model.EditorLayer
 import com.zxaion.flowmotion.core.model.EditorProject
 import com.zxaion.flowmotion.core.model.Transform2D
 import java.util.ArrayDeque
+import java.util.UUID
 
 /** Frame-based timeline helpers. Frames are zero-based and project duration is an exclusive bound. */
 object TimelineMath {
@@ -94,6 +95,22 @@ object EditorProjectOperations {
         if (project.layers.firstOrNull { it.id == layerId }?.isLocked == true) return project
         val removedIds = descendantsOf(project.layers, layerId) + layerId
         return project.copy(layers = project.layers.filterNot { it.id in removedIds })
+    }
+
+    /** Duplicates one unlocked layer with a fresh identity and a small visual offset. */
+    fun duplicateLayer(project: EditorProject, layerId: String): EditorProject {
+        val source = project.layers.firstOrNull { it.id == layerId } ?: return project
+        if (source.isLocked) return project
+        require(project.layers.size < 2_000) { "Layer limit reached." }
+        val duplicate = source.copy(
+            id = UUID.randomUUID().toString(),
+            name = "${source.name} Copy".take(80),
+            transform = source.transform.copy(
+                x = source.transform.x + 24f,
+                y = source.transform.y + 24f
+            )
+        )
+        return project.copy(layers = project.layers + duplicate)
     }
 
     fun addLayer(project: EditorProject, layer: EditorLayer): EditorProject {
