@@ -337,7 +337,9 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                                 .aspectRatio(project.width.toFloat() / project.height.toFloat())
                                 .background(parseProjectColor(project.backgroundColor))
                         ) {
-                            if (selectedMediaLayer?.type == LayerType.FOOTAGE) {
+                            if (selectedMediaLayer?.type == LayerType.FOOTAGE &&
+                                frame in selectedMediaLayer.startFrame..selectedMediaLayer.endFrame
+                            ) {
                                 AndroidView(
                                     factory = { viewContext ->
                                         PlayerView(viewContext).apply {
@@ -524,10 +526,10 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                 }
                 Spacer(Modifier.height(5.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MiniControl("−10") { frame = (frame - 10).coerceAtLeast(0) }
-                    MiniControl("+10") { frame = TimelineMath.clampFrame(frame + 10, duration) }
-                    MiniControl("START") { frame = 0 }
-                    MiniControl("END") { frame = duration - 1 }
+                    MiniControl("−10") { playing = false; frame = (frame - 10).coerceAtLeast(0) }
+                    MiniControl("+10") { playing = false; frame = TimelineMath.clampFrame(frame + 10, duration) }
+                    MiniControl("START") { playing = false; frame = 0 }
+                    MiniControl("END") { playing = false; frame = duration - 1 }
                 }
             }
 
