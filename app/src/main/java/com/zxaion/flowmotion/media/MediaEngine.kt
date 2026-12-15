@@ -98,6 +98,17 @@ object WaveformMath {
     }
 }
 
+object AudioWaveformCache {
+    private val cache = LruCache<String, List<Float>>(32)
+
+    suspend fun load(context: Context, uri: Uri): List<Float> = withContext(Dispatchers.IO) {
+        val key = uri.toString()
+        synchronized(cache) { cache.get(key)?.let { return@withContext it } }
+        val waveform = AudioWaveformExtractor.extract(context, uri)
+        synchronized(cache) { cache.get(key) ?: waveform.also { cache.put(key, it) } }
+    }
+}
+
 /** Decodes audio to a compact peak envelope and discards PCM buffers immediately. */
 object AudioWaveformExtractor {
     suspend fun extract(context: Context, uri: Uri, bucketCount: Int = 96): List<Float> =

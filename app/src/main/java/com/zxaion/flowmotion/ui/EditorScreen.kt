@@ -186,6 +186,8 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                 commitProject(next)
                 selected = next.layers.lastIndex
                 playing = false
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mediaMessage = error.message?.take(200)
                     ?: "Media tidak dapat disimpan. Pilih file dari penyimpanan yang mendukung izin akses permanen."
@@ -210,9 +212,13 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
     ) {
         val layer = selectedMediaLayer
         value = if (layer?.mediaUri == null || layer.type == LayerType.AUDIO) null else {
-            runCatching {
+            try {
                 MediaThumbnailCache.load(context, Uri.parse(layer.mediaUri), layer.type == LayerType.FOOTAGE)
-            }.getOrNull()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
         }
     }
     val waveform by produceState<List<Float>>(
@@ -222,7 +228,13 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
     ) {
         val layer = selectedMediaLayer
         value = if (layer?.type == LayerType.AUDIO && layer.mediaUri != null) {
-            runCatching { AudioWaveformExtractor.extract(context, Uri.parse(layer.mediaUri)) }.getOrDefault(emptyList())
+            try {
+                AudioWaveformCache.load(context, Uri.parse(layer.mediaUri))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
         } else emptyList()
     }
     val layers = project.layers
