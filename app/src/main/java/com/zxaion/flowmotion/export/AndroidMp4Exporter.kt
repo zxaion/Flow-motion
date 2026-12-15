@@ -57,15 +57,17 @@ class AndroidMp4Exporter(private val context: Context) {
 
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             inputSurface = codec.createInputSurface()
-            muxer = MediaMuxer(descriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val activeMuxer = MediaMuxer(descriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = activeMuxer
             codec.start()
-            egl = EglFrameSink(requireNotNull(inputSurface), settings.width, settings.height)
+            val activeEgl = EglFrameSink(requireNotNull(inputSurface), settings.width, settings.height)
+            egl = activeEgl
 
             for (frame in 0 until frameCount) {
                 currentCoroutineContext().ensureActive()
                 val bitmap = renderer.render(frame)
                 try {
-                    egl.draw(bitmap, FrameScheduler.presentationTimeUs(frame, settings.frameRate) * 1_000L)
+                    activeEgl.draw(bitmap, FrameScheduler.presentationTimeUs(frame, settings.frameRate) * 1_000L)
                 } finally {
                     bitmap.recycle()
                 }
@@ -75,8 +77,8 @@ class AndroidMp4Exporter(private val context: Context) {
                     when {
                         outputStatus == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             check(!muxerStarted) { "Encoder output format changed more than once." }
-                            trackIndex = muxer.addTrack(codec.outputFormat)
-                            muxer.start()
+                            trackIndex = activeMuxer.addTrack(codec.outputFormat)
+                            activeMuxer.start()
                             muxerStarted = true
                         }
                         outputStatus >= 0 -> {
@@ -85,7 +87,7 @@ class AndroidMp4Exporter(private val context: Context) {
                                 info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                                 buffer.position(info.offset)
                                 buffer.limit(info.offset + info.size)
-                                muxer.writeSampleData(trackIndex, buffer, info)
+                                activeMuxer.writeSampleData(trackIndex, buffer, info)
                             }
                             codec.releaseOutputBuffer(outputStatus, false)
                         }
@@ -96,19 +98,19 @@ class AndroidMp4Exporter(private val context: Context) {
             }
 
             codec.signalEndOfInputStream()
-            drainToEnd(codec, muxer, info, trackIndex, muxerStarted) { index, started ->
+            drainToEnd(codec, activeMuxer, info, trackIndex, muxerStarted) { index, started ->
                 trackIndex = index
                 muxerStarted = started
             }
             check(muxerStarted) { "Encoder did not produce an output format." }
-            muxer.stop()
-            muxer.release()
+            activeMuxer.stop()
+            activeMuxer.release()
             muxer = null
             codec.stop()
             codec.release()
-            egl.release()
+            activeEgl.release()
             egl = null
-            inputSurface.release()
+            inputSurface?.release()
             inputSurface = null
             descriptor.close()
 
@@ -285,7 +287,7 @@ private class EglFrameSink(
     }
 
     fun release() {
-        runCatching { EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT) }
+        runCatching { EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context) }
         GLES20.glDeleteTextures(1, intArrayOf(textureId), 0)
         GLES20.glDeleteProgram(program)
         EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
