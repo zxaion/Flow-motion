@@ -142,6 +142,19 @@ class JsonProjectRepository(
         if (!projectJson.has("name")) projectJson.addProperty("name", "Recovered Project")
         if (!projectJson.has("backgroundColor")) projectJson.addProperty("backgroundColor", "#FF000000")
         if (!projectJson.has("layers")) projectJson.add("layers", JsonArray())
+        // Materialize empty motion channels for older project files before Gson deserialization.
+        projectJson.getAsJsonArray("layers").forEach { element ->
+            val layerJson = element.asJsonObject
+            if (!layerJson.has("motion") || layerJson.get("motion").isJsonNull) {
+                val motion = JsonObject()
+                listOf("x", "y", "scaleX", "scaleY", "rotationDegrees", "opacity").forEach { channel ->
+                    val track = JsonObject()
+                    track.add("keyframes", JsonArray())
+                    motion.add(channel, track)
+                }
+                layerJson.add("motion", motion)
+            }
+        }
 
         val project = gson.fromJson(projectJson, EditorProject::class.java)
             ?: throw IllegalArgumentException("Project data is empty.")
@@ -197,6 +210,16 @@ class JsonProjectRepository(
             }
             require(layer.mediaUri == null || layer.type in setOf(LayerType.IMAGE, LayerType.FOOTAGE, LayerType.AUDIO)) {
                 "Only media layers may contain a media source."
+            }
+            val motionTracks = listOf(
+                layer.motion.x, layer.motion.y, layer.motion.scaleX,
+                layer.motion.scaleY, layer.motion.rotationDegrees, layer.motion.opacity
+            )
+            motionTracks.forEach { track ->
+                require(track.keyframes.size <= 10_000) { "Layer contains too many keyframes." }
+                require(track.keyframes.all { it.frame < project.durationFrames }) {
+                    "Keyframe exceeds project duration."
+                }
             }
             layer.id
         }
