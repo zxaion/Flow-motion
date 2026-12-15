@@ -152,6 +152,7 @@ class JsonProjectRepository(
                     track.add("keyframes", JsonArray())
                     motion.add(channel, track)
                 }
+                motion.add("trackingPoints", JsonArray())
                 layerJson.add("motion", motion)
             }
         }
@@ -221,6 +222,10 @@ class JsonProjectRepository(
                     "Keyframe exceeds project duration."
                 }
             }
+            require(layer.motion.trackingPoints.size <= 10_000) { "Layer contains too many tracking points." }
+            require(layer.motion.trackingPoints.all {
+                it.frame < project.durationFrames && it.x in 0f..1f && it.y in 0f..1f
+            }) { "Tracking points must use normalized project coordinates and valid frames." }
             layer.id
         }
         require(ids.size == ids.toSet().size) { "Layer identifiers must be unique within a project." }
