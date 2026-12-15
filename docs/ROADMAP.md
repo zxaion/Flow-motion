@@ -40,9 +40,9 @@
 - [x] Editable 3D anchor data model (editor controls not yet wired)
 - [x] 3D layer transform and parent reference fields
 - [x] Cubic spline scalar interpolation
-- [ ] Manual point placement and tracking UI
+- [x] Manual point placement and tracking UI
 - [x] Parent/child constraint validation, assignment workflow, and world-position evaluation
-- [ ] Null-object workflow
+- [x] Null-object layer creation and parent workflow
 - [ ] Easing graph UI with editable visual spline handles (preset easing graph preview is available)
 - [ ] AI tracking provider implementation and runtime integration
 
