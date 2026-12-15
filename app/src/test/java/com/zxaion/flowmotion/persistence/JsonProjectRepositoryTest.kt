@@ -86,7 +86,7 @@ class JsonProjectRepositoryTest {
         val id = "legacy-project"
         directory.mkdirs()
         File(directory, "$id.json").writeText(
-            """{"id":"$id","name":"Legacy","width":1080,"height":1920,"frameRate":30,"durationFrames":300,"layers":[]}"""
+            """{"id":"$id","name":"Legacy","width":1080,"height":1920,"frameRate":30,"durationFrames":300,"layers":[{"id":"legacy-layer","name":"Legacy layer","type":"SHAPE","startFrame":0,"endFrame":10}]}"""
         )
 
         val migrated = repository.getProject(id)
