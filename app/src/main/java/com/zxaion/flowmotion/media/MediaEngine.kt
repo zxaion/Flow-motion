@@ -28,7 +28,7 @@ object MediaThumbnailCache {
     }
 
     suspend fun load(context: Context, uri: Uri, isVideo: Boolean): Bitmap? = withContext(Dispatchers.IO) {
-        val key = uri.toString()
+        val key = "${if (isVideo) "video" else "image"}:${uri}"
         synchronized(cache) { cache.get(key)?.let { return@withContext it } }
         val bitmap = if (isVideo) {
             val retriever = MediaMetadataRetriever()
@@ -99,13 +99,27 @@ object WaveformMath {
 }
 
 object AudioWaveformCache {
-    private val cache = LruCache<String, List<Float>>(32)
+    private const val MAX_CACHE_KB = 2 * 1024
+    private val cache = object : LruCache<String, List<Float>>(MAX_CACHE_KB) {
+        override fun sizeOf(key: String, value: List<Float>): Int =
+            ((value.size * Float.SIZE_BYTES + 1023) / 1024).coerceAtLeast(1)
+    }
 
-    suspend fun load(context: Context, uri: Uri): List<Float> = withContext(Dispatchers.IO) {
-        val key = uri.toString()
+    suspend fun load(context: Context, uri: Uri, bucketCount: Int = 96): List<Float> = withContext(Dispatchers.IO) {
+        require(bucketCount in 16..512)
+        val key = "$uri#waveform:$bucketCount"
         synchronized(cache) { cache.get(key)?.let { return@withContext it } }
-        val waveform = AudioWaveformExtractor.extract(context, uri)
+        val waveform = AudioWaveformExtractor.extract(context, uri, bucketCount)
         synchronized(cache) { cache.get(key) ?: waveform.also { cache.put(key, it) } }
+    }
+
+    /** Releases retained waveform data when the app receives a memory-pressure callback. */
+    fun trimMemory() {
+        synchronized(cache) { cache.trimToSize(MAX_CACHE_KB / 4) }
+    }
+
+    fun clear() {
+        synchronized(cache) { cache.evictAll() }
     }
 }
 
