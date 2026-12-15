@@ -7,6 +7,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.zxaion.flowmotion.core.model.EditorProject
 import com.zxaion.flowmotion.core.model.LayerType
+import com.zxaion.flowmotion.core.model.MediaAsset
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStreamWriter
@@ -142,6 +143,27 @@ class JsonProjectRepository(
         if (!projectJson.has("name")) projectJson.addProperty("name", "Recovered Project")
         if (!projectJson.has("backgroundColor")) projectJson.addProperty("backgroundColor", "#FF000000")
         if (!projectJson.has("layers")) projectJson.add("layers", JsonArray())
+        // Migrate media sources embedded in timeline layers into the independent project library.
+        if (!projectJson.has("mediaAssets") || projectJson.get("mediaAssets").isJsonNull) {
+            val migratedAssets = JsonArray()
+            val seenUris = mutableSetOf<String>()
+            projectJson.getAsJsonArray("layers").forEach { element ->
+                val layerJson = element.asJsonObject
+                val uri = layerJson.get("mediaUri")?.takeUnless { it.isJsonNull }?.asString
+                if (!uri.isNullOrBlank() && seenUris.add(uri)) {
+                    val asset = JsonObject()
+                    asset.addProperty("id", layerJson.get("id")?.takeUnless { it.isJsonNull }?.asString ?: UUID.randomUUID().toString())
+                    asset.addProperty("name", layerJson.get("name")?.takeUnless { it.isJsonNull }?.asString ?: "Imported media")
+                    asset.addProperty("type", layerJson.get("type")?.takeUnless { it.isJsonNull }?.asString ?: LayerType.IMAGE.name)
+                    asset.addProperty("uri", uri)
+                    asset.add("mimeType", layerJson.get("mediaMimeType")?.deepCopy() ?: com.google.gson.JsonNull.INSTANCE)
+                    asset.add("durationMs", layerJson.get("mediaDurationMs")?.deepCopy() ?: com.google.gson.JsonNull.INSTANCE)
+                    migratedAssets.add(asset)
+                }
+            }
+            projectJson.add("mediaAssets", migratedAssets)
+        }
+
         // Materialize empty motion channels for older project files before Gson deserialization.
         projectJson.getAsJsonArray("layers").forEach { element ->
             val layerJson = element.asJsonObject
@@ -183,6 +205,20 @@ class JsonProjectRepository(
             "Project background color must be a hexadecimal color."
         }
         require(project.layers.size <= MAX_LAYERS) { "Project contains too many layers." }
+
+        require(project.mediaAssets.size <= MAX_LAYERS) { "Project contains too many media assets." }
+        val assetIds = project.mediaAssets.map { asset ->
+            validateProjectId(asset.id)
+            require(asset.name.isNotBlank() && asset.name.length <= 120) { "Media asset name is invalid." }
+            require(asset.uri.startsWith("content://") && asset.uri.length <= 4_096) { "Media asset URI is invalid." }
+            require(asset.type in setOf(LayerType.IMAGE, LayerType.FOOTAGE, LayerType.AUDIO)) { "Media asset type is invalid." }
+            require(asset.mimeType == null || asset.mimeType.length <= 128) { "Media asset MIME type is invalid." }
+            require(asset.durationMs == null || asset.durationMs in 0L..604_800_000L) { "Media asset duration is invalid." }
+            asset.id
+        }
+        require(assetIds.size == assetIds.toSet().size) { "Media asset identifiers must be unique within a project." }
+        val assetUris = project.mediaAssets.map { it.uri }
+        require(assetUris.size == assetUris.toSet().size) { "Media asset source URIs must be unique within a project." }
 
         val ids = project.layers.map { layer ->
             validateProjectId(layer.id)
@@ -261,7 +297,7 @@ class JsonProjectRepository(
     )
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
         private const val FILE_EXTENSION = "json"
         private const val MAX_PROJECT_BYTES = 5 * 1024 * 1024
         private const val MAX_LAYERS = 2_000
