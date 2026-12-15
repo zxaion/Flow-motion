@@ -30,7 +30,7 @@ Flow Motion is an independent Android motion-graphics editor. The user-provided 
 - Corrupt documents are skipped in the project list and counted; they are never automatically deleted.
 - Project IDs are validated before being used in file paths.
 - Project structure, layer IDs, transforms, frame ranges, and parent references are validated before save/load.
-- Media URI persistence is deliberately deferred until the media subsystem owns URI grants and recovery.
+- Media URI, MIME type, and source duration are persisted on media layers. SAF read grants are retained at import; revoked provider grants require re-import.
 
 ## Core invariants
 - Timeline time uses integer frames; seconds derive from frame rate.
@@ -39,6 +39,7 @@ Flow Motion is an independent Android motion-graphics editor. The user-provided 
 - UI state does not own decoding or rendering work.
 - Long-running work is cancellable and reports progress.
 - Persisted projects include a schema version.
+- The last navigation route and active project ID are stored separately from project content. On process recreation, the app reloads the active project from the repository; stale or deleted project references safely fall back to Home.
 
 ## Security and reliability
 - Request media access per user action; avoid broad storage permissions.
@@ -48,7 +49,7 @@ Flow Motion is an independent Android motion-graphics editor. The user-provided 
 - Use bounded caches and deterministic cleanup for decoded frames.
 
 ## Current implementation
-Application home/project browser, project setup, lifecycle state holder, versioned JSON persistence, project/layer models, scalar keyframe interpolation, and the export foundation are implemented. Multi-layer composition preview, mixed audio buses, tracking, and media-aware production export remain future work.
+Application home/project browser, project setup, project lifecycle management, versioned JSON persistence, process-recreation session recovery, project/layer models, scalar keyframe interpolation, media import/preview, tracking authoring, and the export foundation are implemented. Multi-layer live composition preview, mixed audio buses, AI tracking inference, and the remaining production-rendering capabilities are still incomplete.
 
 
 ## Media source and preview pipeline

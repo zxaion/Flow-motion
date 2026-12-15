@@ -5,7 +5,8 @@ An independent native Android motion-graphics editor built with Kotlin and Jetpa
 ## Current implementation status
 - Home screen and project browser with create, open, rename, duplicate, and delete actions.
 - Project setup for aspect ratio, resolution, frame rate, duration, and background.
-- Versioned JSON project storage in app-private storage with atomic writes, validation, and schema-0 migration.
+- Versioned JSON project storage in app-private storage with atomic writes, validation, schema-0 migration, and recovery after process recreation.
+- Last active project and navigation route are restored on relaunch; stale or deleted project references safely return to Home.
 - Editor shell with image, video, and audio import through Android Storage Access Framework.
 - Persisted media source references (URI, MIME type, duration) with retained read grants.
 - Bounded thumbnail and waveform caches, selected video/audio playback preview, and timeline synchronization.
