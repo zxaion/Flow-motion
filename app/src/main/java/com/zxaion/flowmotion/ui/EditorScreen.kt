@@ -119,11 +119,13 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
             previewPlayer.prepare()
         }
     }
-    LaunchedEffect(selectedMediaLayer?.mediaUri, playing, currentFrame) {
-        val layer = selectedMediaLayer
-        val isTimedMedia = layer?.type == LayerType.FOOTAGE || layer?.type == LayerType.AUDIO
-        val isInsideLayer = layer != null && currentFrame in layer.startFrame..layer.endFrame
-        previewPlayer.playWhenReady = playing && isTimedMedia && isInsideLayer
+    LaunchedEffect(selectedMediaLayer?.mediaUri, selectedMediaLayer?.startFrame, selectedMediaLayer?.endFrame, playing) {
+        snapshotFlow { currentFrame }.collect { current ->
+            val layer = selectedMediaLayer
+            val isTimedMedia = layer?.type == LayerType.FOOTAGE || layer?.type == LayerType.AUDIO
+            val isInsideLayer = layer != null && current in layer.startFrame..layer.endFrame
+            previewPlayer.playWhenReady = playing && isTimedMedia && isInsideLayer
+        }
     }
     LaunchedEffect(selectedMediaLayer?.mediaUri, playing, project.frameRate, selectedMediaLayer?.startFrame) {
         val layer = selectedMediaLayer
@@ -136,10 +138,14 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
             } else {
                 while (isActive) {
                     kotlinx.coroutines.delay(250)
-                    val offsetFrames = (currentFrame - layer.startFrame).coerceAtLeast(0)
-                    val expectedMs = offsetFrames * 1_000L / project.frameRate
-                    if (kotlin.math.abs(previewPlayer.currentPosition - expectedMs) > 180L) {
-                        previewPlayer.seekTo(expectedMs)
+                    if (currentFrame !in layer.startFrame..layer.endFrame) {
+                        previewPlayer.pause()
+                    } else {
+                        val offsetFrames = (currentFrame - layer.startFrame).coerceAtLeast(0)
+                        val expectedMs = offsetFrames * 1_000L / project.frameRate
+                        if (kotlin.math.abs(previewPlayer.currentPosition - expectedMs) > 180L) {
+                            previewPlayer.seekTo(expectedMs)
+                        }
                     }
                 }
             }
