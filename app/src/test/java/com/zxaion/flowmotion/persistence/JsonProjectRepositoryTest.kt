@@ -1,0 +1,128 @@
+package com.zxaion.flowmotion.persistence
+
+import com.zxaion.flowmotion.core.model.EditorLayer
+import com.zxaion.flowmotion.core.model.EditorProject
+import com.zxaion.flowmotion.core.model.LayerType
+import java.io.File
+import java.nio.file.Files
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class JsonProjectRepositoryTest {
+    private val directory: File = Files.createTempDirectory("flow-motion-projects").toFile()
+    private var clockValue = 1_000L
+    private val repository = JsonProjectRepository(directory, clock = { clockValue })
+
+    @After
+    fun tearDown() {
+        directory.deleteRecursively()
+    }
+
+    @Test
+    fun savesAndReloadsProjectWithLayerData() {
+        val project = EditorProject(
+            name = "Portrait edit",
+            width = 1080,
+            height = 1920,
+            frameRate = 60,
+            durationFrames = 900,
+            backgroundColor = "#FF101018",
+            layers = listOf(EditorLayer(name = "Title", type = LayerType.TEXT, endFrame = 120))
+        )
+
+        val saved = repository.saveProject(project)
+        val loaded = repository.getProject(project.id)
+
+        assertNotNull(loaded)
+        assertEquals(project, loaded!!.project)
+        assertEquals(1_000L, saved.createdAtEpochMs)
+        assertEquals(1_000L, saved.updatedAtEpochMs)
+    }
+
+    @Test
+    fun updatesTimestampAndKeepsOriginalCreationTime() {
+        val project = EditorProject(name = "Before")
+        repository.saveProject(project)
+        clockValue = 2_000L
+        val updated = repository.saveProject(project.copy(name = "After"))
+
+        assertEquals(1_000L, updated.createdAtEpochMs)
+        assertEquals(2_000L, updated.updatedAtEpochMs)
+    }
+
+    @Test
+    fun listsNewestProjectsFirst() {
+        val first = EditorProject(name = "First")
+        repository.saveProject(first)
+        clockValue = 2_000L
+        val second = EditorProject(name = "Second")
+        repository.saveProject(second)
+
+        assertEquals(
+            listOf("Second", "First"),
+            repository.listProjects().documents.map { it.project.name }
+        )
+    }
+
+    @Test
+    fun reportsCorruptFilesWithoutDeletingThem() {
+        val corrupt = File(directory, "corrupt.json")
+        directory.mkdirs()
+        corrupt.writeText("{ invalid json")
+
+        val result = repository.listProjects()
+
+        assertEquals(1, result.unreadableCount)
+        assertTrue(corrupt.exists())
+    }
+
+    @Test
+    fun migratesLegacyProjectWithoutEnvelopeOrBackgroundColor() {
+        val id = "legacy-project"
+        directory.mkdirs()
+        File(directory, "$id.json").writeText(
+            """{"id":"$id","name":"Legacy","width":1080,"height":1920,"frameRate":30,"durationFrames":300,"layers":[]}"""
+        )
+
+        val migrated = repository.getProject(id)
+
+        assertNotNull(migrated)
+        assertEquals("#FF000000", migrated!!.project.backgroundColor)
+        assertEquals("Legacy", migrated.project.name)
+    }
+
+    @Test
+    fun deletesOnlyTheRequestedProject() {
+        val first = EditorProject(name = "Keep")
+        val second = EditorProject(name = "Remove")
+        repository.saveProject(first)
+        repository.saveProject(second)
+
+        assertTrue(repository.deleteProject(second.id))
+        assertNull(repository.getProject(second.id))
+        assertNotNull(repository.getProject(first.id))
+        assertFalse(repository.deleteProject(second.id))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsPathTraversalProjectIds() {
+        repository.getProject("../outside")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsDuplicateLayerIds() {
+        val duplicateId = "same-layer"
+        val project = EditorProject(
+            layers = listOf(
+                EditorLayer(id = duplicateId, name = "A", type = LayerType.SHAPE),
+                EditorLayer(id = duplicateId, name = "B", type = LayerType.SHAPE)
+            )
+        )
+        repository.saveProject(project)
+    }
+}

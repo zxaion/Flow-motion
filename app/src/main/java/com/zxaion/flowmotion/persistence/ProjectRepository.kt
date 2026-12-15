@@ -1,0 +1,223 @@
+package com.zxaion.flowmotion.persistence
+
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.zxaion.flowmotion.core.model.EditorProject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStreamWriter
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.UUID
+
+data class ProjectDocument(
+    val project: EditorProject,
+    val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long
+)
+
+data class ProjectListResult(
+    val documents: List<ProjectDocument>,
+    val unreadableCount: Int
+)
+
+interface ProjectRepository {
+    fun listProjects(): ProjectListResult
+    fun getProject(projectId: String): ProjectDocument?
+    fun saveProject(project: EditorProject): ProjectDocument
+    fun deleteProject(projectId: String): Boolean
+}
+
+/**
+ * Stores each project as an independent, versioned JSON document.
+ * Writes are staged in the same directory and atomically moved into place.
+ */
+class JsonProjectRepository(
+    private val directory: File,
+    private val gson: Gson = GsonBuilder().disableHtmlEscaping().create(),
+    private val clock: () -> Long = System::currentTimeMillis
+) : ProjectRepository {
+
+    override fun listProjects(): ProjectListResult {
+        if (!directory.exists()) return ProjectListResult(emptyList(), 0)
+        val files = directory.listFiles { file -> file.isFile && file.extension == FILE_EXTENSION }
+            ?: return ProjectListResult(emptyList(), 0)
+
+        val documents = mutableListOf<ProjectDocument>()
+        var unreadable = 0
+        files.forEach { file ->
+            try {
+                documents += readDocument(file)
+            } catch (_: Exception) {
+                unreadable++
+            }
+        }
+        return ProjectListResult(
+            documents = documents.sortedByDescending { it.updatedAtEpochMs },
+            unreadableCount = unreadable
+        )
+    }
+
+    override fun getProject(projectId: String): ProjectDocument? {
+        validateProjectId(projectId)
+        val file = projectFile(projectId)
+        if (!file.exists()) return null
+        return readDocument(file)
+    }
+
+    override fun saveProject(project: EditorProject): ProjectDocument {
+        validateProject(project)
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IllegalStateException("Unable to create the project storage directory.")
+        }
+
+        val target = projectFile(project.id)
+        val existing = if (target.exists()) runCatching { readDocument(target) }.getOrNull() else null
+        val now = clock().coerceAtLeast(existing?.createdAtEpochMs ?: 0L)
+        val document = ProjectDocument(
+            project = project,
+            createdAtEpochMs = existing?.createdAtEpochMs ?: now,
+            updatedAtEpochMs = now
+        )
+        val envelope = StoredProject(
+            schemaVersion = CURRENT_SCHEMA_VERSION,
+            project = project,
+            createdAtEpochMs = document.createdAtEpochMs,
+            updatedAtEpochMs = document.updatedAtEpochMs
+        )
+        val json = gson.toJson(envelope)
+        require(json.toByteArray(Charsets.UTF_8).size <= MAX_PROJECT_BYTES) {
+            "Project document exceeds the 5 MB safety limit."
+        }
+
+        val temporary = File(directory, "${project.id}.${UUID.randomUUID()}.tmp")
+        try {
+            FileOutputStream(temporary).use { output ->
+                val writer = OutputStreamWriter(output, Charsets.UTF_8)
+                try {
+                    writer.write(json)
+                    writer.flush()
+                    output.fd.sync()
+                } finally {
+                    writer.close()
+                }
+            }
+            try {
+                Files.move(
+                    temporary.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+        return document
+    }
+
+    override fun deleteProject(projectId: String): Boolean {
+        validateProjectId(projectId)
+        return Files.deleteIfExists(projectFile(projectId).toPath())
+    }
+
+    private fun readDocument(file: File): ProjectDocument {
+        require(file.length() in 1..MAX_PROJECT_BYTES.toLong()) { "Invalid project file size." }
+        val root = JsonParser.parseString(file.readText(Charsets.UTF_8)).asJsonObject
+        val schemaVersion = root.get("schemaVersion")?.takeUnless { it.isJsonNull }?.asInt ?: 0
+        require(schemaVersion <= CURRENT_SCHEMA_VERSION) {
+            "This project was created by a newer version of Flow Motion."
+        }
+
+        // Schema 0 accepted either a bare EditorProject or an envelope without a version.
+        val projectJson = if (root.has("project")) root.getAsJsonObject("project") else root
+        if (!projectJson.has("id")) projectJson.addProperty("id", file.nameWithoutExtension)
+        if (!projectJson.has("name")) projectJson.addProperty("name", "Recovered Project")
+        if (!projectJson.has("backgroundColor")) projectJson.addProperty("backgroundColor", "#FF000000")
+        if (!projectJson.has("layers")) projectJson.add("layers", JsonArray())
+
+        val project = gson.fromJson(projectJson, EditorProject::class.java)
+            ?: throw IllegalArgumentException("Project data is empty.")
+        require(project.id == file.nameWithoutExtension) { "Project identifier does not match its file." }
+        validateProject(project)
+
+        val createdAt = root.get("createdAtEpochMs")?.takeUnless { it.isJsonNull }?.asLong
+            ?: file.lastModified().coerceAtLeast(0L)
+        val updatedAt = root.get("updatedAtEpochMs")?.takeUnless { it.isJsonNull }?.asLong
+            ?: createdAt
+        return ProjectDocument(project, createdAt, updatedAt)
+    }
+
+    private fun projectFile(projectId: String) = File(directory, "$projectId.$FILE_EXTENSION")
+
+    private fun validateProject(project: EditorProject) {
+        validateProjectId(project.id)
+        require(project.name.isNotBlank() && project.name.length <= 80) { "Project name must contain 1–80 characters." }
+        require(project.width in 16..8192 && project.height in 16..8192) { "Project dimensions must be between 16 and 8192 pixels." }
+        require(project.frameRate in 1..240) { "Frame rate must be between 1 and 240 FPS." }
+        require(project.durationFrames in 1..1_000_000) { "Project duration is outside the supported range." }
+        require(project.backgroundColor.matches(Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"))) {
+            "Project background color must be a hexadecimal color."
+        }
+        require(project.layers.size <= MAX_LAYERS) { "Project contains too many layers." }
+
+        val ids = project.layers.map { layer ->
+            validateProjectId(layer.id)
+            require(layer.name.isNotBlank() && layer.name.length <= 120) { "Layer name is invalid." }
+            require(layer.startFrame >= 0 && layer.endFrame >= layer.startFrame) { "Layer frame range is invalid." }
+            require(layer.transform.opacity.isFinite() && layer.transform.opacity in 0f..1f) { "Layer opacity is invalid." }
+            require(
+                listOf(
+                    layer.transform.x, layer.transform.y, layer.transform.scaleX,
+                    layer.transform.scaleY, layer.transform.rotationDegrees
+                ).all(Float::isFinite)
+            ) { "Layer transform contains a non-finite value." }
+            require(
+                listOf(
+                    layer.transform3D.x, layer.transform3D.y, layer.transform3D.z,
+                    layer.transform3D.rotationX, layer.transform3D.rotationY, layer.transform3D.rotationZ
+                ).all(Float::isFinite)
+            ) { "Layer 3D transform contains a non-finite value." }
+            layer.id
+        }
+        require(ids.size == ids.toSet().size) { "Layer identifiers must be unique within a project." }
+
+        val parentById = project.layers.associate { it.id to it.parentLayerId }
+        parentById.forEach { (layerId, parentId) ->
+            require(parentId == null || parentById.containsKey(parentId)) {
+                "Layer $layerId references a missing parent."
+            }
+            val visited = mutableSetOf<String>()
+            var current = layerId
+            while (true) {
+                require(visited.add(current)) { "Layer parent relationships contain a cycle." }
+                current = parentById[current] ?: break
+            }
+        }
+    }
+
+    private fun validateProjectId(projectId: String) {
+        require(projectId.matches(ID_PATTERN)) { "Invalid project identifier." }
+    }
+
+    private data class StoredProject(
+        val schemaVersion: Int,
+        val project: EditorProject,
+        val createdAtEpochMs: Long,
+        val updatedAtEpochMs: Long
+    )
+
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 1
+        private const val FILE_EXTENSION = "json"
+        private const val MAX_PROJECT_BYTES = 5 * 1024 * 1024
+        private const val MAX_LAYERS = 2_000
+        private val ID_PATTERN = Regex("^[A-Za-z0-9_-]{1,80}$")
+    }
+}

@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: ["main", "foundation/**"]
+    branches: ["main", "phase-1/**", "foundation/**"]
   pull_request:
     branches: ["main"]
 
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  assemble:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -24,5 +24,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Run JVM unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug

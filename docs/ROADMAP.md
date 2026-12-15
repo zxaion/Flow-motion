@@ -1,12 +1,17 @@
 # Implementation Roadmap
 
-## Phase 1 — Foundation
+## Phase 1 — Application foundation
 - [x] Native Android + Kotlin + Compose skeleton
-- [x] Project, layer, transform, and keyframe contracts
-- [x] Frame-based scalar interpolation
-- [x] Initial editor shell with preview placeholder and layer timeline
-- [ ] Add Gradle wrapper and CI build verification
-- [ ] Add unit tests for interpolation and model invariants
+- [x] Home screen and project browser
+- [x] Create, open, rename, duplicate, and delete projects
+- [x] Project setup: aspect ratio, resolution, FPS, duration, and background
+- [x] Versioned JSON project documents in app-private storage
+- [x] Atomic project writes and schema-0 migration
+- [x] Project validation and persistence regression tests
+- [x] CI executes JVM unit tests and assembles the debug APK
+- [ ] Add Gradle wrapper for reproducible local builds
+- [ ] Restore project and editor route after process recreation
+- [ ] Persist imported-media URI grants and editor-session changes
 
 ## Phase 2 — Editor core
 - Project create/open/save with versioned JSON format
@@ -20,6 +25,7 @@
 - [x] Generate a sampled image preview and video thumbnail on demand
 - [x] Show imported media as timeline layers
 - [ ] Bounded multi-item thumbnail cache
+- [ ] Persistent media source references and permission recovery
 - [ ] Real-time video composition preview and playback synchronization
 - [ ] Audio waveform generation and playback synchronization
 
@@ -43,7 +49,6 @@
 - [x] Coroutine cancellation checks and encoder resource cleanup
 - [x] Output validation for dimensions, duration, and first-frame decode
 - [x] 720p and 1080p portrait export presets
-- [ ] Connect export flow to editor UI and Storage Access Framework destination picker
 - [ ] Composite imported image/video assets into export frames
 - [ ] Audio track rendering and muxing
 - [ ] Full effects, masks, parent graph, and animated keyframe render graph
