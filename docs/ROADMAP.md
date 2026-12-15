@@ -39,11 +39,24 @@
 - [x] Generate a sampled image preview and video thumbnail on demand
 - [x] Show imported media as timeline layers
 - [x] Persist media URI, MIME type, and source duration on project layers
-- [x] Bounded multi-item thumbnail cache
+- [x] Bounded multi-item thumbnail cache with image/video-specific cache keys
 - [x] Persisted media source references and URI permission retention (re-import if revoked)
-- [x] Selected video/audio source preview with timeline transport synchronization
-- [ ] Multi-layer real-time video composition preview
+- [x] Project Media Library lists unique imported sources and can add another timeline instance
+- [x] Selected video/audio source playback with timeline transport synchronization and media in/out bounds
 - [x] Audio waveform extraction and selected audio playback synchronization
+- [x] Waveform cache bounded by memory size and keyed by source plus waveform resolution
+- [x] Thumbnail and waveform caches trim or clear retained data on Android memory-pressure callbacks
+- [ ] Multi-layer real-time video composition preview (only the selected video source is played in the preview)
+- [ ] Validate URI permission recovery, codec compatibility, waveform decoding, and playback sync on physical Android devices
+
+## Phase 3 acceptance criteria — Media engine
+- [x] SAF import supports image, video, and audio source records with persisted URI, MIME type, and duration metadata.
+- [x] Imported sources appear in a project-scoped Media Library; duplicate references to one URI are represented once.
+- [x] A library asset can be reused as another timeline layer without re-importing its source file.
+- [x] Image/video thumbnails are sampled and retained in a bounded LRU cache.
+- [x] Audio waveform extraction emits a compact peak envelope and uses a memory-bounded cache.
+- [x] Selected video/audio source playback follows the timeline playhead and layer in/out range.
+- [x] Cache retention responds to Android low-memory callbacks.
 
 ## Phase 4 — Motion systems
 - [x] Track point and confidence data contracts
