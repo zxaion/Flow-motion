@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +34,7 @@ import com.zxaion.flowmotion.core.model.EditorProject
 import com.zxaion.flowmotion.core.model.FloatKeyframe
 import com.zxaion.flowmotion.core.model.Interpolation
 import com.zxaion.flowmotion.core.model.LayerType
+import com.zxaion.flowmotion.core.model.TrackPoint
 import com.zxaion.flowmotion.core.timeline.MotionMath
 
 private enum class MotionChannel(val label: String) {
@@ -147,6 +150,45 @@ internal fun MotionControls(
             }
         }
         Text("${track.keyframes.size} keyframe · frame $keyFrame · ${"%.2f".format(baseValue)}", color = Color(0xFFAA9BBE), fontSize = 9.sp)
+
+        Text("MANUAL TRACKING · TAP TO PLACE", color = Color(0xFFB995F5), fontSize = 9.sp)
+        Canvas(
+            Modifier.fillMaxWidth().height(82.dp)
+                .background(Color(0xFF171020), RoundedCornerShape(5.dp))
+                .pointerInput(layer.id, keyFrame, layer.motion.trackingPoints) {
+                    detectTapGestures { offset ->
+                        val point = TrackPoint(
+                            frame = keyFrame,
+                            x = (offset.x / size.width).coerceIn(0f, 1f),
+                            y = (offset.y / size.height).coerceIn(0f, 1f)
+                        )
+                        val points = (layer.motion.trackingPoints.filterNot { it.frame == keyFrame } + point)
+                            .sortedBy { it.frame }
+                        val updatedMotion = layer.motion.copy(trackingPoints = points)
+                        onProjectChange(project.copy(layers = project.layers.map {
+                            if (it.id == layer.id) it.copy(motion = updatedMotion) else it
+                        }))
+                    }
+                }
+        ) {
+            layer.motion.trackingPoints.forEach { point ->
+                drawCircle(
+                    color = if (point.frame == keyFrame) Color.White else Color(0xFF9865E8),
+                    radius = if (point.frame == keyFrame) 5f else 3.5f,
+                    center = Offset(point.x * size.width, point.y * size.height)
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = {
+                val remaining = layer.motion.trackingPoints.filterNot { it.frame == keyFrame }
+                val updatedMotion = layer.motion.copy(trackingPoints = remaining)
+                onProjectChange(project.copy(layers = project.layers.map {
+                    if (it.id == layer.id) it.copy(motion = updatedMotion) else it
+                }))
+            }) { Text("REMOVE POINT AT FRAME", color = Color(0xFFAA9BBE), fontSize = 9.sp) }
+            Text("${layer.motion.trackingPoints.size} points", color = Color(0xFFAA9BBE), fontSize = 9.sp)
+        }
         Text("PARENT · $parentName", color = Color(0xFFB995F5), fontSize = 9.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             TextButton(onClick = {
