@@ -41,7 +41,8 @@
 - [x] Persist media URI, MIME type, and source duration on project layers
 - [x] Bounded multi-item thumbnail cache with image/video-specific cache keys
 - [x] Persisted media source references and URI permission retention (re-import if revoked)
-- [x] Project Media Library lists unique imported sources and can add another timeline instance
+- [x] Schema migration imports media sources from older timeline-only project documents into the independent media library
+- [x] Independent project Media Library persists unique imported sources even after timeline clips are deleted; assets can be reused as new timeline instances
 - [x] Selected video/audio source playback with timeline transport synchronization and media in/out bounds
 - [x] Audio waveform extraction and selected audio playback synchronization
 - [x] Waveform cache bounded by memory size and keyed by source plus waveform resolution
