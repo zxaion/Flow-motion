@@ -107,6 +107,7 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
     var frame by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var mediaMessage by remember { mutableStateOf<String?>(null) }
+    var showMediaLibrary by remember(project.id) { mutableStateOf(true) }
     val selectedLayer = project.layers.firstOrNull { it.id == selectedLayerId }
     val selectedMediaLayer = selectedLayer?.takeIf { it.mediaUri != null }
     val currentFrame by rememberUpdatedState(frame)
@@ -541,6 +542,19 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
                         }
                     }
                 }
+                MediaLibrary(
+                    assets = project.layers.filter { it.mediaUri != null }.distinctBy { it.mediaUri },
+                    expanded = showMediaLibrary,
+                    onExpandedChange = { showMediaLibrary = it },
+                    onAddToTimeline = { source ->
+                        val next = EditorProjectOperations.duplicateLayer(project, source.id)
+                        if (next != project) {
+                            commitProject(next)
+                            selectedLayerId = next.layers.last().id
+                            playing = false
+                        }
+                    }
+                )
                 selectedLayer?.takeIf { !it.isLocked }?.let { activeLayer ->
                     EditorInspector(layer = activeLayer) { transform ->
                         commitProject(EditorProjectOperations.updateLayer(project, activeLayer.id, transform))
@@ -673,6 +687,105 @@ fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectCha
     }
 }
 
+
+@Composable
+private fun MediaLibrary(
+    assets: List<EditorLayer>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onAddToTimeline: (EditorLayer) -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp)
+            .clip(RoundedCornerShape(7.dp)).background(Raised).padding(8.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clickable { onExpandedChange(!expanded) },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("MEDIA LIBRARY · ${assets.size}", color = PurpleLight, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (expanded) "HIDE" else "SHOW", color = Muted, fontSize = 9.sp)
+        }
+        if (expanded) {
+            if (assets.isEmpty()) {
+                Text("Import IMAGE, VIDEO, atau AUDIO untuk menambahkan aset.", color = Muted, fontSize = 9.sp,
+                    modifier = Modifier.padding(top = 8.dp))
+            } else {
+                assets.takeLast(20).asReversed().forEach { asset ->
+                    MediaLibraryItem(asset = asset, onAdd = { onAddToTimeline(asset) })
+                }
+                if (assets.size > 20) {
+                    Text("Menampilkan 20 aset terbaru dari ${assets.size}.", color = Muted, fontSize = 8.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaLibraryItem(asset: EditorLayer, onAdd: () -> Unit) {
+    val context = LocalContext.current
+    val thumbnail by produceState<Bitmap?>(
+        initialValue = null,
+        key1 = asset.mediaUri,
+        key2 = asset.type
+    ) {
+        value = if (asset.type == LayerType.IMAGE || asset.type == LayerType.FOOTAGE) {
+            try {
+                asset.mediaUri?.let { MediaThumbnailCache.load(context, Uri.parse(it), asset.type == LayerType.FOOTAGE) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp)
+            .clip(RoundedCornerShape(5.dp)).background(Panel).padding(horizontal = 7.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (thumbnail != null && !thumbnail!!.isRecycled) {
+            Image(
+                bitmap = thumbnail!!.asImageBitmap(),
+                contentDescription = asset.name,
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(4.dp)),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF120D1C)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    when (asset.type) {
+                        LayerType.IMAGE -> "IMG"
+                        LayerType.FOOTAGE -> "VID"
+                        LayerType.AUDIO -> "♪"
+                        else -> "?"
+                    },
+                    color = PurpleLight, fontSize = 9.sp, fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            Text(asset.name, color = Txt, fontSize = 9.sp, maxLines = 1)
+            Text(
+                when (asset.type) {
+                    LayerType.IMAGE -> "IMAGE"
+                    LayerType.FOOTAGE -> "VIDEO"
+                    LayerType.AUDIO -> "AUDIO"
+                    else -> asset.type.name
+                } + (asset.mediaDurationMs?.let { " · ${it / 1_000}s" } ?: ""),
+                color = Muted, fontSize = 8.sp
+            )
+        }
+        TextButton(onClick = onAdd, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+            Text("ADD", color = PurpleLight, fontSize = 9.sp)
+        }
+    }
+}
 
 private fun parseProjectColor(value: String): Color = runCatching {
     Color(android.graphics.Color.parseColor(value))
