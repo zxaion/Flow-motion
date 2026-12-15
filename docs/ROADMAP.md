@@ -9,9 +9,9 @@
 - [x] Atomic project writes and schema-0 migration
 - [x] Project validation and persistence regression tests
 - [x] CI executes JVM unit tests and assembles the debug APK
-- [ ] Add Gradle wrapper for reproducible local builds
-- [ ] Restore project and editor route after process recreation
-- [ ] Persist imported-media URI grants and editor-session changes
+
+- [x] Restore last project and editor route after process recreation; fall back safely if the project is missing
+- [x] Persist editor-session route and active project ID; imported-media URI grants are implemented in Phase 3
 
 ## Phase 2 — Editor core
 - [x] Frame-based timeline conversion and bounded playback clock
@@ -69,8 +69,19 @@
 - [ ] Delete or safely clean up incomplete destination files after cancellation/failure
 - [ ] Add end-to-end export tests on physical Android devices
 
-## Foundation acceptance criteria
-- App module and package structure are defined.
+## Phase 1 acceptance criteria — Application foundation
+- [x] Modular native Android/Kotlin/Compose application structure is defined.
+- [x] Home screen and primary navigation are available.
+- [x] Project browser and project manager support create, open, rename, duplicate, and delete.
+- [x] Project creation stores aspect ratio-derived resolution, FPS, duration, and background.
+- [x] Project documents use versioned JSON, validation, atomic writes, and legacy schema migration.
+- [x] The app restores the last active project and editor route after process recreation; missing projects recover to Home.
+- [x] Persistence and session-recovery regression tests cover success and stale-session cases.
+
+## Developer tooling follow-up
+- [ ] Add Gradle Wrapper scripts and wrapper JAR to support reproducible builds without a preinstalled Gradle CLI.
+
+## Cross-phase engineering invariants
 - Timeline time uses integer frame indices; seconds derive from frame rate.
 - Keyframe interpolation is deterministic at boundaries and between keys.
 - UI state does not own decoding or rendering work.
