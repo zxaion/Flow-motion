@@ -41,6 +41,38 @@ class EditorCoreTest {
         assertEquals("first", transformed.layers.last().id)
     }
 
+    @Test fun duplicateLayerCreatesIndependentIdentityAndPreservesLayerData() {
+        val source = EditorLayer(
+            id = "source",
+            name = "Title",
+            type = LayerType.TEXT,
+            transform = Transform2D(x = 10f, y = 20f),
+            parentLayerId = "parent"
+        )
+        val parent = EditorLayer(id = "parent", name = "Parent", type = LayerType.NULL_OBJECT)
+        val project = EditorProject(layers = listOf(parent, source))
+
+        val duplicated = EditorProjectOperations.duplicateLayer(project, "source")
+        val copy = duplicated.layers.last()
+
+        assertEquals(3, duplicated.layers.size)
+        assertTrue(copy.id != source.id)
+        assertEquals("Title Copy", copy.name)
+        assertEquals(34f, copy.transform.x)
+        assertEquals(44f, copy.transform.y)
+        assertEquals(source.parentLayerId, copy.parentLayerId)
+        assertEquals(source.type, copy.type)
+        assertEquals(source, duplicated.layers[1])
+    }
+
+    @Test fun duplicateLayerDoesNotDuplicateLockedOrMissingLayer() {
+        val locked = EditorLayer(id = "locked", name = "Locked", type = LayerType.TEXT, isLocked = true)
+        val project = EditorProject(layers = listOf(locked))
+
+        assertEquals(project, EditorProjectOperations.duplicateLayer(project, "locked"))
+        assertEquals(project, EditorProjectOperations.duplicateLayer(project, "missing"))
+    }
+
     @Test fun deleteParentAlsoRemovesDescendants() {
         val parent = EditorLayer(id = "parent", name = "Parent", type = LayerType.NULL_OBJECT)
         val child = EditorLayer(id = "child", name = "Child", type = LayerType.SHAPE, parentLayerId = "parent")
