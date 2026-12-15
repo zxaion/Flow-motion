@@ -111,6 +111,25 @@ class ProjectViewModel(
         }
     }
 
+
+    /** Updates the active editor document and persists the latest committed edit. */
+    fun updateActiveProject(project: EditorProject) {
+        if (mutableState.value.activeProject?.id != project.id) return
+        mutableState.value = mutableState.value.copy(activeProject = project, errorMessage = null)
+        viewModelScope.launch {
+            mutex.withLock {
+                try {
+                    withContext(Dispatchers.IO) { repository.saveProject(project) }
+                    refreshListLocked()
+                } catch (error: Exception) {
+                    mutableState.value = mutableState.value.copy(
+                        errorMessage = error.message ?: "Unable to save editor changes."
+                    )
+                }
+            }
+        }
+    }
+
     fun closeEditor() {
         viewModelScope.launch {
             mutex.withLock {

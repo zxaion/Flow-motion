@@ -17,15 +17,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +42,10 @@ import androidx.compose.ui.unit.sp
 import com.zxaion.flowmotion.core.model.EditorLayer
 import com.zxaion.flowmotion.core.model.EditorProject
 import com.zxaion.flowmotion.core.model.LayerType
+import com.zxaion.flowmotion.core.model.Transform2D
+import com.zxaion.flowmotion.editor.EditorProjectOperations
+import com.zxaion.flowmotion.editor.ProjectUndoRedo
+import com.zxaion.flowmotion.editor.TimelineMath
 import com.zxaion.flowmotion.export.AndroidMp4Exporter
 import com.zxaion.flowmotion.export.ExportPreset
 import com.zxaion.flowmotion.export.ExportProgress
@@ -47,6 +54,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val Bg = Color(0xFF100B19)
@@ -65,7 +73,16 @@ private data class ImportedMedia(
 )
 
 @Composable
-fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
+fun EditorScreen(initialProject: EditorProject, onBack: () -> Unit, onProjectChange: (EditorProject) -> Unit) {
+    var project by remember(initialProject.id) { mutableStateOf(initialProject) }
+    val history = remember(initialProject.id) { ProjectUndoRedo() }
+    LaunchedEffect(initialProject) { if (initialProject != project) project = initialProject }
+    fun commitProject(next: EditorProject) {
+        if (next == project) return
+        history.record(project, next)
+        project = next
+        onProjectChange(next)
+    }
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -81,6 +98,24 @@ fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
     var exportMessage by remember { mutableStateOf<String?>(null) }
     var exportJob by remember { mutableStateOf<Job?>(null) }
     val duration = project.durationFrames
+    LaunchedEffect(playing, project.frameRate, duration) {
+        var lastFrameTimeNanos = 0L
+        while (playing) {
+            val now = withFrameNanos { it }
+            if (lastFrameTimeNanos == 0L) {
+                lastFrameTimeNanos = now
+            } else {
+                val elapsed = (now - lastFrameTimeNanos).coerceAtLeast(0L)
+                val nextFrame = TimelineMath.advanceFrame(frame, elapsed, project.frameRate, duration)
+                val advancedFrames = nextFrame - frame
+                if (advancedFrames > 0) {
+                    frame = nextFrame
+                    lastFrameTimeNanos += advancedFrames.toLong() * 1_000_000_000L / project.frameRate
+                }
+                if (frame >= duration - 1) playing = false
+            }
+        }
+    }
 
     fun registerMedia(uri: Uri, type: LayerType) {
         runCatching {
@@ -129,7 +164,7 @@ fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
 
     val layers = remember(project.layers, importedMedia.size) {
         project.layers + importedMedia.map { media ->
-            EditorLayer(name = media.name, type = media.type, endFrame = duration)
+            EditorLayer(name = media.name, type = media.type, endFrame = duration - 1)
         }
     }
     val exportProject = remember(project, layers) { project.copy(layers = layers) }
@@ -170,8 +205,8 @@ fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
                     Text(project.name, color = Txt, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("${project.width} × ${project.height}  ·  ${project.frameRate} FPS", color = Muted, fontSize = 10.sp)
                 }
-                TextButton(onClick = {}) { Text("UNDO", color = Muted, fontSize = 10.sp) }
-                TextButton(onClick = {}) { Text("REDO", color = Muted, fontSize = 10.sp) }
+                TextButton(onClick = { history.undo(project)?.let { project = it; onProjectChange(it) } }, enabled = history.canUndo()) { Text("UNDO", color = if (history.canUndo()) PurpleLight else Muted, fontSize = 10.sp) }
+                TextButton(onClick = { history.redo(project)?.let { project = it; onProjectChange(it) } }, enabled = history.canRedo()) { Text("REDO", color = if (history.canRedo()) PurpleLight else Muted, fontSize = 10.sp) }
                 Button(
                     onClick = { showExportDialog = true },
                     enabled = exportJob == null,
@@ -230,7 +265,7 @@ fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("00:${(frame / project.frameRate).toString().padStart(2, '0')}:${(frame % project.frameRate).toString().padStart(2, '0')}", color = PurpleLight, fontSize = 12.sp)
+                Text(TimelineMath.formatTimecode(frame, project.frameRate), color = PurpleLight, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                     MiniControl("−1") { frame = (frame - 1).coerceAtLeast(0) }
                     Button(
@@ -238,17 +273,18 @@ fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = Purple),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 3.dp)
                     ) { Text(if (playing) "PAUSE" else "PLAY", fontSize = 10.sp) }
-                    MiniControl("+1") { frame = (frame + 1).coerceAtMost(duration) }
+                    MiniControl("+1") { frame = TimelineMath.clampFrame(frame + 1, duration) }
                 }
-                Text("$frame / $duration", color = Muted, fontSize = 10.sp)
+                Text("${frame + 1} / $duration", color = Muted, fontSize = 10.sp)
             }
 
-            Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 9.dp)) {
+            Column(Modifier.fillMaxWidth().background(Panel).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("TIMELINE", color = Txt, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("${importedMedia.size} MEDIA · ${project.frameRate} FPS", color = Muted, fontSize = 10.sp)
                 }
                 Spacer(Modifier.height(7.dp))
+                Slider(value = frame.toFloat(), onValueChange = { frame = it.toInt().coerceIn(0, duration - 1) }, valueRange = 0f..(duration - 1).coerceAtLeast(1).toFloat(), modifier = Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     listOf("00:00", "00:02", "00:04", "00:06", "00:08", "00:10").forEach {
                         Text(it, Modifier.width(68.dp), color = Muted, fontSize = 9.sp)
@@ -288,13 +324,39 @@ fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
                             )
                         }
                     }
+                    if (index < project.layers.size) {
+                        Row(Modifier.fillMaxWidth().padding(start = 36.dp, bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MiniControl(if (layer.isVisible) "HIDE" else "SHOW") { commitProject(EditorProjectOperations.setVisibility(project, layer.id, !layer.isVisible)) }
+                            MiniControl(if (layer.isLocked) "UNLOCK" else "LOCK") { commitProject(EditorProjectOperations.setLocked(project, layer.id, !layer.isLocked)) }
+                            MiniControl("↑") { commitProject(EditorProjectOperations.reorderLayer(project, layer.id, index - 1)); selected = (index - 1).coerceAtLeast(0) }
+                            MiniControl("↓") { commitProject(EditorProjectOperations.reorderLayer(project, layer.id, index + 1)); selected = (index + 1).coerceAtMost(project.layers.lastIndex) }
+                            MiniControl("IN −") {
+                                val start = (layer.startFrame + 1).coerceAtMost(layer.endFrame)
+                                commitProject(EditorProjectOperations.trimLayer(project, layer.id, start, layer.endFrame))
+                            }
+                            MiniControl("OUT +") {
+                                val end = (layer.endFrame + 1).coerceAtMost(duration - 1)
+                                commitProject(EditorProjectOperations.trimLayer(project, layer.id, layer.startFrame, end))
+                            }
+                            MiniControl("DEL") {
+                                commitProject(EditorProjectOperations.deleteLayer(project, layer.id))
+                                selected = (selected - 1).coerceAtLeast(0)
+                                selectedMedia = null
+                            }
+                        }
+                    }
+                }
+                project.layers.getOrNull(selected)?.takeIf { !it.isLocked }?.let { activeLayer ->
+                    EditorInspector(layer = activeLayer) { transform ->
+                        commitProject(EditorProjectOperations.updateLayer(project, activeLayer.id, transform))
+                    }
                 }
                 Spacer(Modifier.height(5.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MiniControl("−10") { frame = (frame - 10).coerceAtLeast(0) }
-                    MiniControl("+10") { frame = (frame + 10).coerceAtMost(duration) }
+                    MiniControl("+10") { frame = TimelineMath.clampFrame(frame + 10, duration) }
                     MiniControl("START") { frame = 0 }
-                    MiniControl("END") { frame = duration }
+                    MiniControl("END") { frame = duration - 1 }
                 }
             }
 
@@ -305,15 +367,19 @@ fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
                 ImportTool("IMAGE", PurpleLight) { imagePicker.launch(arrayOf("image/*")) }
                 ImportTool("VIDEO", Txt) { videoPicker.launch(arrayOf("video/*")) }
                 ImportTool("AUDIO", Txt) { audioPicker.launch(arrayOf("audio/*")) }
-                listOf("SHAPE", "TEXT", "EFFECTS", "TRACKING").forEach { tool ->
+                ImportTool("SHAPE", Txt) {
+                    val layer = EditorLayer(name = "Shape ${project.layers.size + 1}", type = LayerType.SHAPE, endFrame = duration - 1)
+                    commitProject(EditorProjectOperations.addLayer(project, layer))
+                    selected = project.layers.lastIndex
+                }
+                ImportTool("TEXT", Txt) {
+                    val layer = EditorLayer(name = "Text ${project.layers.size + 1}", type = LayerType.TEXT, endFrame = duration - 1)
+                    commitProject(EditorProjectOperations.addLayer(project, layer))
+                    selected = project.layers.lastIndex
+                }
+                listOf("EFFECTS", "TRACKING").forEach { tool ->
                     Surface(color = Raised, shape = RoundedCornerShape(7.dp)) {
-                        Text(
-                            tool,
-                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            color = if (tool == "TRACKING") PurpleLight else Txt,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Text(tool, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = if (tool == "TRACKING") PurpleLight else Txt, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -391,6 +457,30 @@ fun EditorScreen(project: EditorProject, onBack: () -> Unit) {
             },
             containerColor = Panel
         )
+    }
+}
+
+
+@Composable
+private fun EditorInspector(layer: EditorLayer, onTransformChange: (Transform2D) -> Unit) {
+    var draft by remember(layer.id, layer.transform) { mutableStateOf(layer.transform) }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(6.dp)).background(Raised).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("TRANSFORM · ${layer.name}", color = PurpleLight, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        InspectorSlider("X", draft.x, -2_000f..2_000f, { draft = draft.copy(x = it) }) { onTransformChange(draft) }
+        InspectorSlider("Y", draft.y, -2_000f..2_000f, { draft = draft.copy(y = it) }) { onTransformChange(draft) }
+        InspectorSlider("SCALE X", draft.scaleX, 0.1f..5f, { draft = draft.copy(scaleX = it) }) { onTransformChange(draft) }
+        InspectorSlider("SCALE Y", draft.scaleY, 0.1f..5f, { draft = draft.copy(scaleY = it) }) { onTransformChange(draft) }
+        InspectorSlider("ROT", draft.rotationDegrees, -360f..360f, { draft = draft.copy(rotationDegrees = it) }) { onTransformChange(draft) }
+        InspectorSlider("OPACITY", draft.opacity, 0f..1f, { draft = draft.copy(opacity = it) }) { onTransformChange(draft) }
+    }
+}
+
+@Composable
+private fun InspectorSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit, onFinished: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(58.dp), color = Muted, fontSize = 8.sp)
+        Slider(value = value.coerceIn(range), onValueChange = onValueChange, valueRange = range, onValueChangeFinished = onFinished, modifier = Modifier.weight(1f))
+        Text(if (label == "OPACITY") "${(value * 100).toInt()}%" else "%.1f".format(value), Modifier.width(42.dp), color = Txt, fontSize = 8.sp)
     }
 }
 
