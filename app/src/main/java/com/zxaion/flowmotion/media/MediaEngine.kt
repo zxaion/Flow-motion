@@ -56,6 +56,15 @@ object MediaThumbnailCache {
         bitmap
     }
 
+    /** Drops retained thumbnails when Android reports memory pressure. */
+    fun trimMemory() {
+        synchronized(cache) { cache.trimToSize(MAX_CACHE_KB / 4) }
+    }
+
+    fun clear() {
+        synchronized(cache) { cache.evictAll() }
+    }
+
     private fun decodeImage(context: Context, uri: Uri): Bitmap? {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
